@@ -8,89 +8,27 @@
   <script src="https://cdn.jsdelivr.net/npm/gl-matrix@3.4.3/gl-matrix-min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/webgl-obj-loader@2.0.8/dist/webgl-obj-loader.min.js"></script>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #7a9ab0;
-      overflow: hidden;
-      font-family: 'Share Tech Mono', monospace;
-      touch-action: manipulation;
-      -webkit-touch-callout: none;
-      -webkit-user-select: none;
-      user-select: none;
-    }
-    #c { display: block; width: 100vw; height: 100vh; }
-    #hud { position: fixed; inset: 0; pointer-events: none; }
-
-    /* Миникарта */
-    #mm {
-      position: absolute;
-      bottom: 24px;
-      right: 24px;
-      width: 250px;
-      height: 250px;
-    }
-    #mmc {
-      width: 250px;
-      height: 250px;
-      display: block;
-      border-radius: 3px;
-      border: 1.5px solid #00f5d4;
-      box-shadow: 0 0 16px #00f5d455, inset 0 0 12px #00f5d411;
-    }
-
-    /* PiP камера */
-    #pip {
-      position: absolute;
-      top: 24px;
-      right: 24px;
-      width: 280px;
-      height: 175px;
-    }
-    #pipc {
-      width: 280px;
-      height: 175px;
-      display: block;
-      border-radius: 3px;
-      border: 1.5px solid #ff3366;
-      box-shadow: 0 0 16px #ff336655, inset 0 0 12px #ff336611;
-    }
-
-    /* Джойстик для телефона */
-    #joystick-zone {
-      position: fixed;
-      bottom: 40px;
-      left: 40px;
-      width: 140px;
-      height: 140px;
-      pointer-events: auto;
-      display: none;
-    }
-    #joystick-base {
-      width: 140px;
-      height: 140px;
-      border-radius: 70px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      position: relative;
-    }
-    #joystick-stick {
-      width: 60px;
-      height: 60px;
-      border-radius: 30px;
-      background: rgba(255, 255, 255, 0.25);
-      border: 2px solid rgba(255, 255, 255, 0.4);
-      position: absolute;
-      top: 40px;
-      left: 40px;
-    }
-
-    /* Адаптив для телефонов */
-    @media (max-width: 768px) {
-      #mm { bottom: 10px; right: 10px; width: 150px; height: 150px; }
-      #mmc { width: 150px; height: 150px; }
-      #pip { top: 10px; right: 10px; width: 160px; height: 100px; }
-      #pipc { width: 160px; height: 100px; }
-      #joystick-zone { display: block; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:#7a9ab0; overflow:hidden; font-family:'Share Tech Mono',monospace; touch-action:manipulation; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+    #c { display:block; width:100vw; height:100vh; }
+    #hud { position:fixed; inset:0; pointer-events:none; }
+    
+    #mm { position:absolute; bottom:24px; right:24px; width:250px; height:250px; }
+    #mmc { width:250px; height:250px; display:block; border-radius:3px; border:1.5px solid #00f5d4; box-shadow:0 0 16px #00f5d455, inset 0 0 12px #00f5d411; }
+    
+    #pip { position:absolute; top:24px; right:24px; width:280px; height:175px; }
+    #pipc { width:280px; height:175px; display:block; border-radius:3px; border:1.5px solid #ff3366; box-shadow:0 0 16px #ff336655, inset 0 0 12px #ff336611; }
+    
+    #joystick-zone { position:fixed; bottom:40px; right:40px; width:140px; height:140px; pointer-events:auto; display:none; }
+    #joystick-base { width:140px; height:140px; border-radius:70px; background:rgba(255,255,255,0.08); border:2px solid rgba(255,255,255,0.25); position:relative; }
+    #joystick-stick { width:60px; height:60px; border-radius:30px; background:rgba(255,255,255,0.25); border:2px solid rgba(255,255,255,0.4); position:absolute; top:40px; left:40px; }
+    
+    @media (max-width:768px) {
+      #mm { bottom:10px; left:10px; right:auto; width:150px; height:150px; }
+      #mmc { width:150px; height:150px; }
+      #pip { top:10px; left:10px; right:auto; width:160px; height:100px; }
+      #pipc { width:160px; height:100px; }
+      #joystick-zone { display:block; right:30px; bottom:30px; }
     }
   </style>
 </head>
@@ -100,16 +38,13 @@
     <div id="mm"><canvas id="mmc"></canvas></div>
     <div id="pip"><canvas id="pipc"></canvas></div>
     <div id="joystick-zone">
-      <div id="joystick-base">
-        <div id="joystick-stick"></div>
-      </div>
+      <div id="joystick-base"><div id="joystick-stick"></div></div>
     </div>
   </div>
 
   <script>
     'use strict';
 
-    // ========== gl-matrix ==========
     const { mat4, mat3 } = glMatrix;
 
     // ========== WebGL ==========
@@ -118,14 +53,10 @@
     const pipCanvas = document.getElementById('pipc');
     const gl = canvas.getContext('webgl', { antialias: true });
 
-    const MINIMAP_SIZE = 512;
-    const PIP_WIDTH = 560;
-    const PIP_HEIGHT = 350;
+    const MINIMAP_SIZE = 512, PIP_WIDTH = 560, PIP_HEIGHT = 350;
     minimapCanvas.width = minimapCanvas.height = MINIMAP_SIZE;
-    pipCanvas.width = PIP_WIDTH;
-    pipCanvas.height = PIP_HEIGHT;
+    pipCanvas.width = PIP_WIDTH; pipCanvas.height = PIP_HEIGHT;
 
-    // ========== Шейдеры ==========
     function compileShader(source, type) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
@@ -143,12 +74,9 @@
 
     const vertexShaderSource = `
       precision highp float;
-      attribute vec3 aPosition;
-      attribute vec3 aNormal;
+      attribute vec3 aPosition, aNormal;
       attribute vec2 aUV;
-      uniform mat4 uModelMatrix;
-      uniform mat4 uViewMatrix;
-      uniform mat4 uProjectionMatrix;
+      uniform mat4 uModelMatrix, uViewMatrix, uProjectionMatrix;
       uniform mat3 uNormalMatrix;
       varying vec3 vWorldPosition;
       varying vec2 vUV;
@@ -164,11 +92,10 @@
       precision highp float;
       varying vec3 vWorldPosition;
       varying vec2 vUV;
-      uniform vec3 uEyePosition;
+      uniform vec3 uEyePosition, uGroundColor;
       uniform float uFogDensity;
       uniform sampler2D uTexture;
       uniform float uUseTexture;
-      uniform vec3 uGroundColor;
       void main() {
         vec3 color = uUseTexture > 0.5 ? texture2D(uTexture, vUV).rgb : uGroundColor;
         float dist = length(uEyePosition - vWorldPosition);
@@ -179,7 +106,6 @@
 
     const program = createProgram(vertexShaderSource, fragmentShaderSource);
 
-    // ========== Uniforms ==========
     const uniforms = {
       modelMatrix:      gl.getUniformLocation(program, 'uModelMatrix'),
       viewMatrix:       gl.getUniformLocation(program, 'uViewMatrix'),
@@ -238,8 +164,7 @@
          size, 0,  size,  0, 1, 0,  1, 1,
         -size, 0,  size,  0, 1, 0,  0, 1
       ];
-      const indices = [0, 1, 2, 0, 2, 3];
-      return createMesh(vertices, indices);
+      return createMesh(vertices, [0, 1, 2, 0, 2, 3]);
     }
 
     // ========== Framebuffer ==========
@@ -267,8 +192,7 @@
     const pipFBO = createFramebuffer(PIP_WIDTH, PIP_HEIGHT);
 
     // ========== Константы ==========
-    const TRACK_SIZE = 30;
-    const GROUND_SIZE = 200;
+    const TRACK_SIZE = 30, GROUND_SIZE = 200;
     const identityMatrix = mat4.create();
     const normalMatrix = mat3.create();
 
@@ -282,9 +206,7 @@
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
 
-        const isPowerOfTwo = function(x) {
-          return (x & (x - 1)) === 0 && x !== 0;
-        };
+        const isPowerOfTwo = function(x) { return (x & (x - 1)) === 0 && x !== 0; };
 
         if (isPowerOfTwo(image.width) && isPowerOfTwo(image.height)) {
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -294,10 +216,8 @@
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         }
-
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       };
-
       image.src = url;
       return texture;
     }
@@ -324,55 +244,35 @@
       const mesh = model[modelName];
       const vertices = mesh.vertices;
 
-      // Вычисляем границы модели для центрирования
-      let minX = Infinity, maxX = -Infinity;
-      let minY = Infinity, maxY = -Infinity;
-      let minZ = Infinity, maxZ = -Infinity;
-
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
       for (let i = 0; i < vertices.length; i += 3) {
-        minX = Math.min(minX, vertices[i]);
-        maxX = Math.max(maxX, vertices[i]);
-        minY = Math.min(minY, vertices[i + 1]);
-        maxY = Math.max(maxY, vertices[i + 1]);
-        minZ = Math.min(minZ, vertices[i + 2]);
-        maxZ = Math.max(maxZ, vertices[i + 2]);
+        minX = Math.min(minX, vertices[i]); maxX = Math.max(maxX, vertices[i]);
+        minY = Math.min(minY, vertices[i + 1]); maxY = Math.max(maxY, vertices[i + 1]);
+        minZ = Math.min(minZ, vertices[i + 2]); maxZ = Math.max(maxZ, vertices[i + 2]);
       }
 
       const scale = 2.2 / Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1);
-      const centerX = (minX + maxX) / 2;
-      const centerY = minY;
-      const centerZ = (minZ + maxZ) / 2;
+      const centerX = (minX + maxX) / 2, centerY = minY, centerZ = (minZ + maxZ) / 2;
 
-      // Создаём меш для каждой группы материалов
       for (let groupIndex = 0; groupIndex < mesh.indicesPerMaterial.length; groupIndex++) {
         const indices = mesh.indicesPerMaterial[groupIndex];
         const material = mesh.materialsByIndex[groupIndex];
-
-        // Строим interleaved буфер вершин
         const interleavedVertices = [];
 
         for (const index of indices) {
           const px = (vertices[index * 3] - centerX) * scale;
           const py = (vertices[index * 3 + 1] - centerY) * scale;
           const pz = (vertices[index * 3 + 2] - centerZ) * scale;
-
           const nx = mesh.vertexNormals[index * 3] || 0;
           const ny = mesh.vertexNormals[index * 3 + 1] || 1;
           const nz = mesh.vertexNormals[index * 3 + 2] || 0;
-
           const u = mesh.textures[index * 2] || 0;
           const v = mesh.textures[index * 2 + 1] || 0;
-
           interleavedVertices.push(px, py, pz, nx, ny, nz, u, v);
         }
 
-        // Последовательные индексы
-        const sequentialIndices = [];
-        for (let i = 0; i < indices.length; i++) {
-          sequentialIndices.push(i);
-        }
+        const sequentialIndices = Array.from({ length: indices.length }, (_, i) => i);
 
-        // Текстура из материала
         let partTexture = null;
         if (material && material.mapDiffuse && material.mapDiffuse.texture) {
           partTexture = gl.createTexture();
@@ -395,28 +295,14 @@
     }
 
     // ========== Игровое состояние ==========
-    let carX = 0;
-    let carZ = 0;
-    let carYaw = 0;
-    let carSpeed = 0;
-
-    let cameraX = 0;
-    let cameraY = 3.5;
-    let cameraZ = -7;
-
-    const MAX_SPEED = 20;
-    const ACCELERATION = 20;
-    const BRAKE_FORCE = 22;
-    const FRICTION = 0.97;
-
+    let carX = 0, carZ = 0, carYaw = 0, carSpeed = 0;
+    let cameraX = 0, cameraY = 3.5, cameraZ = -7;
+    const MAX_SPEED = 20, ACCELERATION = 20, BRAKE_FORCE = 22, FRICTION = 0.97;
     const keys = {};
 
-    // ========== Джойстик для телефона ==========
+    // ========== Джойстик ==========
     const isMobile = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent) || window.innerWidth < 768;
-
-    if (isMobile) {
-      document.getElementById('joystick-zone').style.display = 'block';
-    }
+    if (isMobile) document.getElementById('joystick-zone').style.display = 'block';
 
     const joystickStick = document.getElementById('joystick-stick');
     const joystickBase = document.getElementById('joystick-base');
@@ -425,68 +311,47 @@
     joystickBase.addEventListener('touchstart', function(event) {
       event.preventDefault();
       joystickActive = true;
-      updateJoystickPosition(event.touches[0]);
+      updateJoystick(event.touches[0]);
     });
 
     joystickBase.addEventListener('touchmove', function(event) {
       event.preventDefault();
-      if (joystickActive) {
-        updateJoystickPosition(event.touches[0]);
-      }
+      if (joystickActive) updateJoystick(event.touches[0]);
     });
 
     joystickBase.addEventListener('touchend', function() {
       joystickActive = false;
       joystickStick.style.top = '40px';
       joystickStick.style.left = '40px';
-      keys['KeyW'] = false;
-      keys['KeyS'] = false;
-      keys['KeyA'] = false;
-      keys['KeyD'] = false;
+      keys['KeyW'] = keys['KeyS'] = keys['KeyA'] = keys['KeyD'] = false;
     });
 
-    function updateJoystickPosition(touch) {
+    function updateJoystick(touch) {
       const rect = joystickBase.getBoundingClientRect();
       const centerX = rect.left + rect.width / 2;
       const centerY = rect.top + rect.height / 2;
 
-      let deltaX = touch.clientX - centerX;
-      let deltaY = touch.clientY - centerY;
+      let dx = touch.clientX - centerX;
+      let dy = touch.clientY - centerY;
 
       const maxRadius = 40;
-      const distance = Math.hypot(deltaX, deltaY);
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) { dx = (dx / dist) * maxRadius; dy = (dy / dist) * maxRadius; }
 
-      if (distance > maxRadius) {
-        deltaX = (deltaX / distance) * maxRadius;
-        deltaY = (deltaY / distance) * maxRadius;
-      }
+      joystickStick.style.left = (40 + dx) + 'px';
+      joystickStick.style.top = (40 + dy) + 'px';
 
-      joystickStick.style.left = (40 + deltaX) + 'px';
-      joystickStick.style.top = (40 + deltaY) + 'px';
-
-      // 8 направлений: вверх=газ, вниз=тормоз, влево=поворот влево, вправо=поворот вправо
       const threshold = 15;
-      keys['KeyW'] = deltaY < -threshold;
-      keys['KeyS'] = deltaY > threshold;
-      keys['KeyA'] = deltaX < -threshold;
-      keys['KeyD'] = deltaX > threshold;
+      keys['KeyW'] = dy < -threshold;
+      keys['KeyS'] = dy > threshold;
+      keys['KeyA'] = dx < -threshold;
+      keys['KeyD'] = dx > threshold;
     }
 
     // ========== Клавиатура ==========
-    addEventListener('keydown', function(event) {
-      keys[event.code] = true;
-      event.preventDefault();
-    });
-
-    addEventListener('keyup', function(event) {
-      keys[event.code] = false;
-    });
-
-    addEventListener('resize', function() {
-      canvas.width = innerWidth * devicePixelRatio;
-      canvas.height = innerHeight * devicePixelRatio;
-    });
-
+    addEventListener('keydown', function(event) { keys[event.code] = true; event.preventDefault(); });
+    addEventListener('keyup', function(event) { keys[event.code] = false; });
+    addEventListener('resize', function() { canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; });
     canvas.width = innerWidth * devicePixelRatio;
     canvas.height = innerHeight * devicePixelRatio;
 
@@ -499,19 +364,16 @@
     }
 
     function renderScene(viewMatrix, projectionMatrix, eyePosition, fogDensity, renderCar) {
-      if (renderCar === undefined) {
-        renderCar = true;
-      }
+      if (renderCar === undefined) renderCar = true;
 
       gl.useProgram(program);
-
       gl.uniformMatrix4fv(uniforms.viewMatrix, false, viewMatrix);
       gl.uniformMatrix4fv(uniforms.projectionMatrix, false, projectionMatrix);
       gl.uniform3fv(uniforms.eyePosition, eyePosition);
       gl.uniform1f(uniforms.fogDensity, fogDensity);
       gl.uniform3fv(uniforms.groundColor, [0.47, 0.47, 0.47]);
 
-      // Фоновая плоскость
+      // Фон
       gl.uniform1f(uniforms.useTexture, 0.0);
       gl.uniformMatrix4fv(uniforms.modelMatrix, false, identityMatrix);
       mat3.normalFromMat4(normalMatrix, identityMatrix);
@@ -519,7 +381,7 @@
       bindMesh(groundMesh);
       gl.drawElements(gl.TRIANGLES, groundMesh.indexCount, gl.UNSIGNED_SHORT, 0);
 
-      // Трасса (приподнята над фоном)
+      // Трасса
       const trackMatrix = mat4.create();
       mat4.fromTranslation(trackMatrix, [0, 0.05, 0]);
       gl.uniformMatrix4fv(uniforms.modelMatrix, false, trackMatrix);
@@ -535,12 +397,10 @@
       // Машина
       if (renderCar && carParts.length > 0) {
         const carMatrix = createCarMatrix(carX, carZ, carYaw);
-
         for (const part of carParts) {
           gl.uniformMatrix4fv(uniforms.modelMatrix, false, carMatrix);
           mat3.normalFromMat4(normalMatrix, carMatrix);
           gl.uniformMatrix3fv(uniforms.normalMatrix, false, normalMatrix);
-
           if (part.texture) {
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, part.texture);
@@ -550,7 +410,6 @@
             gl.uniform3fv(uniforms.groundColor, part.color);
             gl.uniform1f(uniforms.useTexture, 0.0);
           }
-
           bindMesh(part.mesh);
           gl.drawElements(gl.TRIANGLES, part.mesh.indexCount, gl.UNSIGNED_SHORT, 0);
         }
@@ -559,42 +418,33 @@
 
     function blitFramebuffer(fbo, targetCanvas) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.fbo);
-
       const pixels = new Uint8Array(fbo.width * fbo.height * 4);
       gl.readPixels(0, 0, fbo.width, fbo.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
       const context = targetCanvas.getContext('2d');
       const imageData = context.createImageData(fbo.width, fbo.height);
-
       for (let y = 0; y < fbo.height; y++) {
-        const sourceOffset = y * fbo.width * 4;
-        const destOffset = (fbo.height - 1 - y) * fbo.width * 4;
-        imageData.data.set(pixels.subarray(sourceOffset, sourceOffset + fbo.width * 4), destOffset);
+        const src = y * fbo.width * 4;
+        const dst = (fbo.height - 1 - y) * fbo.width * 4;
+        imageData.data.set(pixels.subarray(src, src + fbo.width * 4), dst);
       }
-
       context.putImageData(imageData, 0, 0);
     }
 
-    // ========== Маркер на миникарте ==========
     function drawMinimapMarker() {
       const context = minimapCanvas.getContext('2d');
-
       context.save();
       context.translate(MINIMAP_SIZE / 2, MINIMAP_SIZE / 2 - 5);
-
       context.fillStyle = '#ff3366';
       context.shadowColor = '#ff3366';
       context.shadowBlur = 8;
-
       context.beginPath();
       context.moveTo(0, -18);
       context.lineTo(-10, 12);
       context.lineTo(10, 12);
       context.closePath();
       context.fill();
-
       context.restore();
     }
 
@@ -605,43 +455,28 @@
       const deltaTime = Math.min((timestamp - previousTime) * 0.001, 0.05);
       previousTime = timestamp;
 
-      if (carParts.length === 0) {
-        requestAnimationFrame(gameLoop);
-        return;
-      }
+      if (carParts.length === 0) { requestAnimationFrame(gameLoop); return; }
 
-      // Обработка ввода
-      const isAccelerating = keys['KeyW'] || keys['ArrowUp'];
-      const isBraking = keys['KeyS'] || keys['ArrowDown'];
-      const isTurningLeft = keys['KeyA'] || keys['ArrowLeft'];
-      const isTurningRight = keys['KeyD'] || keys['ArrowRight'];
+      const gas = keys['KeyW'] || keys['ArrowUp'];
+      const brake = keys['KeyS'] || keys['ArrowDown'];
+      const left = keys['KeyA'] || keys['ArrowLeft'];
+      const right = keys['KeyD'] || keys['ArrowRight'];
 
-      // Физика движения
-      if (isAccelerating) {
-        carSpeed = Math.min(carSpeed + ACCELERATION * deltaTime, MAX_SPEED);
-      } else if (isBraking) {
-        carSpeed = Math.max(carSpeed - BRAKE_FORCE * deltaTime, -MAX_SPEED * 0.5);
-      } else {
-        carSpeed *= FRICTION;
-      }
+      if (gas) carSpeed = Math.min(carSpeed + ACCELERATION * deltaTime, MAX_SPEED);
+      else if (brake) carSpeed = Math.max(carSpeed - BRAKE_FORCE * deltaTime, -MAX_SPEED * 0.5);
+      else carSpeed *= FRICTION;
 
-      // Поворот (A = влево, D = вправо)
-      const turnDirection = (isTurningLeft ? 1 : 0) + (isTurningRight ? -1 : 0);
-      carYaw += turnDirection * (2.8 * deltaTime / (1.0 + Math.abs(carSpeed) * 0.12));
+      const turn = (left ? 1 : 0) + (right ? -1 : 0);
+      carYaw += turn * (2.8 * deltaTime / (1.0 + Math.abs(carSpeed) * 0.12));
 
-      // Движение вперёд/назад
       carX += Math.sin(carYaw) * carSpeed * deltaTime;
       carZ += Math.cos(carYaw) * carSpeed * deltaTime;
-
-      // Ограничение движения пределами трассы
       carX = Math.max(-TRACK_SIZE + 1, Math.min(TRACK_SIZE - 1, carX));
       carZ = Math.max(-TRACK_SIZE + 1, Math.min(TRACK_SIZE - 1, carZ));
 
-      // Плавное следование камеры
       const targetX = carX - Math.sin(carYaw) * 7;
       const targetY = 3.0;
       const targetZ = carZ - Math.cos(carYaw) * 7;
-
       const smooth = 1 - Math.exp(-6 * deltaTime);
       cameraX += (targetX - cameraX) * smooth;
       cameraY += (targetY - cameraY) * smooth;
@@ -650,19 +485,15 @@
       const eyePosition = [cameraX, cameraY, cameraZ];
       const lookAtPoint = [carX + Math.sin(carYaw) * 2.5, 0.5, carZ + Math.cos(carYaw) * 2.5];
 
-      // Основная камера
       const mainViewMatrix = mat4.create();
       mat4.lookAt(mainViewMatrix, eyePosition, lookAtPoint, [0, 1, 0]);
-
       const mainProjectionMatrix = mat4.create();
       mat4.perspective(mainProjectionMatrix, Math.PI / 3, canvas.width / canvas.height, 0.1, 200);
 
-      // Миникарта (камера сверху)
+      // Миникарта
       const minimapEye = [carX, 60, carZ];
-
       const minimapViewMatrix = mat4.create();
       mat4.lookAt(minimapViewMatrix, minimapEye, [carX, 0, carZ], [Math.sin(carYaw), 0, Math.cos(carYaw)]);
-
       const minimapProjectionMatrix = mat4.create();
       mat4.ortho(minimapProjectionMatrix, -22, 22, -22, 22, 1, 120);
 
@@ -674,12 +505,10 @@
       blitFramebuffer(minimapFBO, minimapCanvas);
       drawMinimapMarker();
 
-      // PiP камера (статическая, вид сбоку)
+      // PiP
       const pipEye = [-10, 5, -35];
-
       const pipViewMatrix = mat4.create();
       mat4.lookAt(pipViewMatrix, pipEye, [-10, -5, 0], [0, 1, 0]);
-
       const pipProjectionMatrix = mat4.create();
       mat4.perspective(pipProjectionMatrix, Math.PI / 4, PIP_WIDTH / PIP_HEIGHT, 0.1, 150);
 
@@ -700,11 +529,8 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // ========== Запуск ==========
     gl.enable(gl.DEPTH_TEST);
-    loadCarModel().then(function() {
-      requestAnimationFrame(gameLoop);
-    });
+    loadCarModel().then(function() { requestAnimationFrame(gameLoop); });
   </script>
 </body>
 </html>
