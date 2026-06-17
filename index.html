@@ -2,28 +2,109 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, touch-action: manipulation">
   <title>RTT Racing</title>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/gl-matrix@3.4.3/gl-matrix-min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/webgl-obj-loader@2.0.8/dist/webgl-obj-loader.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { background: #7a9ab0; overflow: hidden; font-family: 'Share Tech Mono', monospace; }
+    body {
+      background: #7a9ab0;
+      overflow: hidden;
+      font-family: 'Share Tech Mono', monospace;
+      touch-action: manipulation;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
     #c { display: block; width: 100vw; height: 100vh; }
     #hud { position: fixed; inset: 0; pointer-events: none; }
-    #mm { position: absolute; bottom: 175px; right: 175px; width: 250px; height: 250px; }
-    #mmc { width: 400px; height: 400px; display: block; border-radius: 3px; border: 1.5px solid #00f5d4; box-shadow: 0 0 16px #00f5d455, inset 0 0 12px #00f5d411; }
-    #pip { position: absolute; top: 24px; right: 250px; width: 280px; height: 175px; }
-    #pipc { width: 500px; height: 350px; display: block; border-radius: 3px; border: 1.5px solid #ff3366; box-shadow: 0 0 16px #ff336655, inset 0 0 12px #ff336611; }
+
+    /* Миникарта */
+    #mm {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      width: 250px;
+      height: 250px;
+    }
+    #mmc {
+      width: 250px;
+      height: 250px;
+      display: block;
+      border-radius: 3px;
+      border: 1.5px solid #00f5d4;
+      box-shadow: 0 0 16px #00f5d455, inset 0 0 12px #00f5d411;
+    }
+
+    /* PiP камера */
+    #pip {
+      position: absolute;
+      top: 24px;
+      right: 24px;
+      width: 280px;
+      height: 175px;
+    }
+    #pipc {
+      width: 280px;
+      height: 175px;
+      display: block;
+      border-radius: 3px;
+      border: 1.5px solid #ff3366;
+      box-shadow: 0 0 16px #ff336655, inset 0 0 12px #ff336611;
+    }
+
+    /* Джойстик для телефона */
+    #joystick-zone {
+      position: fixed;
+      bottom: 40px;
+      left: 40px;
+      width: 140px;
+      height: 140px;
+      pointer-events: auto;
+      display: none;
+    }
+    #joystick-base {
+      width: 140px;
+      height: 140px;
+      border-radius: 70px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      position: relative;
+    }
+    #joystick-stick {
+      width: 60px;
+      height: 60px;
+      border-radius: 30px;
+      background: rgba(255, 255, 255, 0.25);
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      position: absolute;
+      top: 40px;
+      left: 40px;
+    }
+
+    /* Адаптив для телефонов */
+    @media (max-width: 768px) {
+      #mm { bottom: 10px; right: 10px; width: 150px; height: 150px; }
+      #mmc { width: 150px; height: 150px; }
+      #pip { top: 10px; right: 10px; width: 160px; height: 100px; }
+      #pipc { width: 160px; height: 100px; }
+      #joystick-zone { display: block; }
+    }
   </style>
 </head>
 <body>
-    <canvas id="c"></canvas>
-    <div id="hud">
-      <div id="mm"><canvas id="mmc"></canvas></div>
-      <div id="pip"><canvas id="pipc"></canvas></div>
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div id="mm"><canvas id="mmc"></canvas></div>
+    <div id="pip"><canvas id="pipc"></canvas></div>
+    <div id="joystick-zone">
+      <div id="joystick-base">
+        <div id="joystick-stick"></div>
+      </div>
     </div>
+  </div>
 
   <script>
     'use strict';
@@ -188,7 +269,6 @@
     // ========== Константы ==========
     const TRACK_SIZE = 30;
     const GROUND_SIZE = 200;
-
     const identityMatrix = mat4.create();
     const normalMatrix = mat3.create();
 
@@ -331,6 +411,68 @@
 
     const keys = {};
 
+    // ========== Джойстик для телефона ==========
+    const isMobile = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent) || window.innerWidth < 768;
+
+    if (isMobile) {
+      document.getElementById('joystick-zone').style.display = 'block';
+    }
+
+    const joystickStick = document.getElementById('joystick-stick');
+    const joystickBase = document.getElementById('joystick-base');
+    let joystickActive = false;
+
+    joystickBase.addEventListener('touchstart', function(event) {
+      event.preventDefault();
+      joystickActive = true;
+      updateJoystickPosition(event.touches[0]);
+    });
+
+    joystickBase.addEventListener('touchmove', function(event) {
+      event.preventDefault();
+      if (joystickActive) {
+        updateJoystickPosition(event.touches[0]);
+      }
+    });
+
+    joystickBase.addEventListener('touchend', function() {
+      joystickActive = false;
+      joystickStick.style.top = '40px';
+      joystickStick.style.left = '40px';
+      keys['KeyW'] = false;
+      keys['KeyS'] = false;
+      keys['KeyA'] = false;
+      keys['KeyD'] = false;
+    });
+
+    function updateJoystickPosition(touch) {
+      const rect = joystickBase.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+
+      let deltaX = touch.clientX - centerX;
+      let deltaY = touch.clientY - centerY;
+
+      const maxRadius = 40;
+      const distance = Math.hypot(deltaX, deltaY);
+
+      if (distance > maxRadius) {
+        deltaX = (deltaX / distance) * maxRadius;
+        deltaY = (deltaY / distance) * maxRadius;
+      }
+
+      joystickStick.style.left = (40 + deltaX) + 'px';
+      joystickStick.style.top = (40 + deltaY) + 'px';
+
+      // 8 направлений: вверх=газ, вниз=тормоз, влево=поворот влево, вправо=поворот вправо
+      const threshold = 15;
+      keys['KeyW'] = deltaY < -threshold;
+      keys['KeyS'] = deltaY > threshold;
+      keys['KeyA'] = deltaX < -threshold;
+      keys['KeyD'] = deltaX > threshold;
+    }
+
+    // ========== Клавиатура ==========
     addEventListener('keydown', function(event) {
       keys[event.code] = true;
       event.preventDefault();
