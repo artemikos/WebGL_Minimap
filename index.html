@@ -73,12 +73,6 @@
     .btn:disabled { opacity:0.35; cursor:default; }
     .btn:disabled:hover { background:transparent; color:#00f5d4; }
 
-    .btn-secondary {
-      border-color:#334;
-      color:#778;
-    }
-    .btn-secondary:hover { background:#1a2020; color:#aab; }
-
     .divider {
       display:flex; align-items:center; gap:10px;
       margin:20px 0;
@@ -256,11 +250,20 @@
     const sceneFS = `#version 100
       precision highp float;
       varying vec3 vPos; varying vec2 vUV;
-      uniform vec3 uEye, uColor;
+      uniform vec3 uEye, uColor, uTint;
       uniform float uFog, uUseTex;
       uniform sampler2D uTex;
       void main() {
-        vec3 col = uUseTex > 0.5 ? texture2D(uTex, vUV).rgb : uColor;
+        vec3 col;
+        if (uUseTex > 0.5) {
+          col = texture2D(uTex, vUV).rgb;
+        } else {
+          col = uColor;
+        }
+        // Применяем оттенок если uTint не нулевой
+        if (length(uTint) > 0.01) {
+          col = mix(col, uTint, 0.6);
+        }
         float d = length(uEye - vPos);
         float fog = exp(-d * d * uFog * 0.3);
         gl_FragColor = vec4(mix(vec3(0.53,0.67,0.82), col, clamp(fog,0.0,1.0)), 1.0);
@@ -316,6 +319,7 @@
       eye:    gl.getUniformLocation(sceneProg, 'uEye'),
       fog:    gl.getUniformLocation(sceneProg, 'uFog'),
       color:  gl.getUniformLocation(sceneProg, 'uColor'),
+      tint:   gl.getUniformLocation(sceneProg, 'uTint'),
       tex:    gl.getUniformLocation(sceneProg, 'uTex'),
       useTex: gl.getUniformLocation(sceneProg, 'uUseTex')
     };
@@ -444,7 +448,6 @@
     let camX=0, camY=3.5, camZ=-7;
     const keys = {};
     
-    // Исправленные обработчики клавиатуры
     addEventListener('keydown', e => {
       const activeEl = document.activeElement;
       if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
@@ -480,30 +483,22 @@
       const cm = carMatrix(x, z, yaw);
       for (const part of carParts) {
         gl.uniformMatrix4fv(su.model, false, cm);
-        if (tintColor) {
-          // Используем текстуру если есть, но с цветовым оттенком
-          if (part.tex) {
-            gl.uniform1f(su.useTex, 1);
-            gl.bindTexture(gl.TEXTURE_2D, part.tex);
-            // Применяем оттенок через color uniform (умножается в шейдере? 
-            // Нет, в шейдере используется ИЛИ текстура ИЛИ цвет. 
-            // Чтобы тонировать текстуру, нужно модифицировать шейдер.
-            // Пока используем цвет для ghost car без текстур для простоты
-            gl.uniform1f(su.useTex, 0);
-            gl.uniform3fv(su.color, tintColor);
-          } else {
-            gl.uniform1f(su.useTex, 0);
-            gl.uniform3fv(su.color, tintColor);
-          }
+        
+        if (part.tex) {
+          gl.uniform1f(su.useTex, 1);
+          gl.bindTexture(gl.TEXTURE_2D, part.tex);
         } else {
-          if (part.tex) {
-            gl.uniform1f(su.useTex, 1);
-            gl.bindTexture(gl.TEXTURE_2D, part.tex);
-          } else {
-            gl.uniform1f(su.useTex, 0);
-            gl.uniform3fv(su.color, part.color);
-          }
+          gl.uniform1f(su.useTex, 0);
+          gl.uniform3fv(su.color, part.color);
         }
+        
+        // Применяем оттенок
+        if (tintColor) {
+          gl.uniform3fv(su.tint, tintColor);
+        } else {
+          gl.uniform3fv(su.tint, [0, 0, 0]);
+        }
+        
         bindMesh(part.mesh);
         gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
       }
@@ -521,12 +516,14 @@
       const identity = mat4.create();
       gl.uniform1f(su.useTex, 0);
       gl.uniform3fv(su.color, [0.555,0.549,0.375]);
+      gl.uniform3fv(su.tint, [0, 0, 0]);
       gl.uniformMatrix4fv(su.model, false, identity);
       bindMesh(groundMesh);
       gl.drawElements(gl.TRIANGLES, groundMesh.count, gl.UNSIGNED_SHORT, 0);
 
       // Track
       gl.uniform1f(su.useTex, 1);
+      gl.uniform3fv(su.tint, [0, 0, 0]);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, trackTex);
       gl.uniform1i(su.tex, 0);
@@ -535,10 +532,10 @@
       bindMesh(trackMesh);
       gl.drawElements(gl.TRIANGLES, trackMesh.count, gl.UNSIGNED_SHORT, 0);
 
-      // Local car - оригинальные цвета/текстуры
+      // Local car - без оттенка
       renderCar(carX, carZ, carYaw);
 
-      // Ghost car - синий оттенок
+      // Ghost car - с синим оттенком
       if (renderGhost && ghost.active) {
         renderCar(ghost.x, ghost.z, ghost.yaw, [0.2, 0.5, 1.0]);
       }
@@ -570,7 +567,6 @@
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, quad.count);
     }
 
-    // Marker (triangle) on minimap in NDC
     function renderMarkerNDC(cx, cy, color, scale = 1.0) {
       gl.useProgram(markerProg);
       gl.uniform3fv(mu.color, color);
@@ -612,7 +608,6 @@
     }
     updateOverlayQuads();
 
-    // Ghost marker position on minimap (world→minimap NDC)
     function worldToMinimapNDC(wx, wz) {
       const VIEW = 25;
       const dx = wx - carX, dz = wz - carZ;
@@ -694,7 +689,6 @@
       conn.on('error', err => console.error('Conn error:', err));
     }
 
-    // Кнопка вставки из буфера обмена
     document.getElementById('btn-paste').addEventListener('click', async () => {
       try {
         const text = await navigator.clipboard.readText();
@@ -708,7 +702,6 @@
       }
     });
 
-    // Lobby buttons
     document.getElementById('btn-host').addEventListener('click', () => {
       setStatus('Создаём комнату…');
       initPeer();
@@ -754,7 +747,6 @@
 
       if (carParts.length === 0) { requestAnimationFrame(gameLoop); return; }
 
-      // Physics
       const gas   = keys['KeyW'] || keys['ArrowUp'];
       const brake = keys['KeyS'] || keys['ArrowDown'];
       const left  = keys['KeyA'] || keys['ArrowLeft'];
@@ -817,9 +809,7 @@
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
       renderMinimap(minimapQuad);
-      
-      // Маркер своей машины (красный) — в 2 раза больше
-      renderMarkerNDC(mmCenterX, mmCenterY, [1.0, 0.2, 0.4], 0.5);
+      renderMarkerNDC(mmCenterX, mmCenterY, [1.0, 0.2, 0.4], 0.7);
       
 
       renderPIP(pipQuad);
