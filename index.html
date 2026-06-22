@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>RTT Racing</title>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/gl-matrix@3.4.3/gl-matrix-min.js"></script>
@@ -10,7 +10,10 @@
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
-    body { background:#0a0a0a; overflow:hidden; font-family:'Share Tech Mono',monospace; color:#fff; }
+    body { 
+      background:#0a0a0a; overflow:hidden; font-family:'Share Tech Mono',monospace; color:#fff;
+      touch-action: none;
+    }
     #c { display:block; width:100vw; height:100vh; }
 
     /* ── Lobby overlay ── */
@@ -23,9 +26,9 @@
     #lobby.hidden { display:none; }
 
     .lobby-box {
-      width:380px;
+      width:min(380px, 90vw);
       border:1px solid #00f5d4;
-      padding:36px 32px;
+      padding:min(36px, 6vw) min(32px, 5vw);
       position:relative;
     }
     .lobby-box::before {
@@ -35,21 +38,21 @@
     }
 
     .lobby-title {
-      font-size:22px;
+      font-size:clamp(18px, 5vw, 22px);
       letter-spacing:0.18em;
       text-transform:uppercase;
       color:#00f5d4;
       margin-bottom:6px;
     }
     .lobby-sub {
-      font-size:11px;
+      font-size:clamp(10px, 2.5vw, 11px);
       color:#556;
       letter-spacing:0.1em;
       margin-bottom:32px;
     }
 
     .lobby-section-label {
-      font-size:10px;
+      font-size:clamp(9px, 2vw, 10px);
       letter-spacing:0.15em;
       color:#556;
       text-transform:uppercase;
@@ -58,16 +61,17 @@
 
     .btn {
       display:block; width:100%;
-      padding:11px 0;
+      padding:clamp(10px, 2vh, 11px) 0;
       background:transparent;
       border:1px solid #00f5d4;
       color:#00f5d4;
       font-family:'Share Tech Mono',monospace;
-      font-size:13px;
+      font-size:clamp(12px, 3vw, 13px);
       letter-spacing:0.12em;
       cursor:pointer;
       text-transform:uppercase;
       transition: background 0.15s, color 0.15s;
+      -webkit-tap-highlight-color: transparent;
     }
     .btn:hover { background:#00f5d4; color:#060a08; }
     .btn:disabled { opacity:0.35; cursor:default; }
@@ -77,7 +81,7 @@
       display:flex; align-items:center; gap:10px;
       margin:20px 0;
       color:#334;
-      font-size:10px;
+      font-size:clamp(9px, 2vw, 10px);
       letter-spacing:0.12em;
     }
     .divider::before, .divider::after {
@@ -93,7 +97,7 @@
       border:1px solid #1e3030;
       color:#00f5d4;
       font-family:'Share Tech Mono',monospace;
-      font-size:13px;
+      font-size:clamp(12px, 3vw, 13px);
       padding:10px 12px;
       outline:none;
       letter-spacing:0.06em;
@@ -105,12 +109,12 @@
       width:auto; 
       padding:10px 12px; 
       flex-shrink:0;
-      font-size:11px;
+      font-size:clamp(10px, 2.5vw, 11px);
     }
 
     #status-msg {
       margin-top:18px;
-      font-size:11px;
+      font-size:clamp(10px, 2.5vw, 11px);
       letter-spacing:0.08em;
       min-height:16px;
       color:#556;
@@ -122,7 +126,7 @@
     #hud {
       position:fixed; top:0; left:0; right:0;
       pointer-events:none;
-      padding:18px 24px;
+      padding:clamp(12px, 3vw, 18px) clamp(16px, 4vw, 24px);
       display:flex; align-items:flex-start; justify-content:space-between;
       z-index:10;
     }
@@ -132,7 +136,7 @@
       background:rgba(6,10,8,0.78);
       border:1px solid #1e3030;
       padding:7px 14px;
-      font-size:11px;
+      font-size:clamp(10px, 2.5vw, 11px);
       letter-spacing:0.1em;
       color:#556;
     }
@@ -140,6 +144,58 @@
 
     #my-id-pill { cursor:pointer; pointer-events:all; }
     #my-id-pill:hover { border-color:#00f5d4; }
+
+    /* ── Joystick ── */
+    #joystick-container {
+      position:fixed;
+      bottom:40px;
+      right:40px;
+      width:clamp(140px, 35vw, 180px);
+      height:clamp(140px, 35vw, 180px);
+      display:none;
+      z-index:20;
+      pointer-events:all;
+    }
+    #joystick-container.active {
+      display:block;
+    }
+
+    #joystick-base {
+      position:absolute;
+      inset:0;
+      border-radius:50%;
+      background:rgba(0,245,212,0.06);
+      border:2px solid rgba(0,245,212,0.25);
+      box-shadow: 0 0 20px rgba(0,245,212,0.05);
+    }
+
+    #joystick-thumb {
+      position:absolute;
+      width:45%;
+      height:45%;
+      border-radius:50%;
+      background:rgba(0,245,212,0.2);
+      border:2px solid rgba(0,245,212,0.5);
+      top:50%;
+      left:50%;
+      transform:translate(-50%, -50%);
+      transition: background 0.1s;
+      box-shadow: 0 0 15px rgba(0,245,212,0.15);
+    }
+    #joystick-thumb.active {
+      background:rgba(0,245,212,0.4);
+    }
+
+    #joystick-dir-indicator {
+      position:absolute;
+      bottom:-30px;
+      left:50%;
+      transform:translateX(-50%);
+      font-size:10px;
+      letter-spacing:0.1em;
+      color:rgba(0,245,212,0.5);
+      white-space:nowrap;
+    }
   </style>
 </head>
 <body>
@@ -167,7 +223,7 @@
     </div>
   </div>
 
-  <!-- HUD (показывается после старта) -->
+  <!-- HUD -->
   <div id="hud" class="hidden">
     <div id="my-id-pill" class="hud-pill" title="Нажми чтобы скопировать">
       ID: <span id="hud-my-id">…</span>
@@ -175,6 +231,13 @@
     <div class="hud-pill">
       <span id="hud-peer-status">OFFLINE</span>
     </div>
+  </div>
+
+  <!-- Joystick -->
+  <div id="joystick-container">
+    <div id="joystick-base"></div>
+    <div id="joystick-thumb"></div>
+    <div id="joystick-dir-indicator"></div>
   </div>
 
   <script>
@@ -188,6 +251,14 @@
     const PIP_WIDTH = 640, PIP_HEIGHT = 400;
     const TRACK_SIZE = 30, GROUND_SIZE = 500;
     const MAX_SPEED = 20, ACCELERATION = 20, BRAKE_FORCE = 22, FRICTION = 0.97;
+
+    // Определяем мобильное устройство
+    const isMobile = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent) || 
+                     ('ontouchstart' in window && window.innerWidth < 1024);
+    
+    if (isMobile) {
+      document.getElementById('joystick-container').classList.add('active');
+    }
 
     // ─── Resize ───────────────────────────────────────────────
     addEventListener('resize', () => {
@@ -260,7 +331,6 @@
         } else {
           col = uColor;
         }
-        // Применяем оттенок если uTint не нулевой
         if (length(uTint) > 0.01) {
           col = mix(col, uTint, 0.6);
         }
@@ -448,12 +518,16 @@
     let camX=0, camY=3.5, camZ=-7;
     const keys = {};
     
+    // Joystick state
+    let joystickActive = false;
+    let joystickDX = 0; // -1..1 горизонталь
+    let joystickDY = 0; // -1..1 вертикаль (вверх = газ, вниз = тормоз)
+
     addEventListener('keydown', e => {
       const activeEl = document.activeElement;
       if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
         return;
       }
-      
       keys[e.code] = true;
       e.preventDefault();
     });
@@ -463,9 +537,110 @@
       if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
         return;
       }
-      
       keys[e.code] = false;
     });
+
+    // ─── Joystick logic ───────────────────────────────────────
+    const joystickContainer = document.getElementById('joystick-container');
+    const joystickThumb = document.getElementById('joystick-thumb');
+    const joystickDirIndicator = document.getElementById('joystick-dir-indicator');
+    let joystickPointerId = null;
+
+    function updateJoystickThumb(clientX, clientY) {
+      const rect = joystickContainer.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width / 2 - 20;
+      
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      
+      if (dist > maxR) {
+        dx = dx / dist * maxR;
+        dy = dy / dist * maxR;
+      }
+      
+      const normalizedDist = Math.min(dist / maxR, 1);
+      
+      // Перемещаем thumb
+      joystickThumb.style.left = `calc(50% + ${dx}px)`;
+      joystickThumb.style.top = `calc(50% + ${dy}px)`;
+      
+      // Вычисляем направление (8 направлений)
+      if (normalizedDist > 0.15) {
+        const angle = Math.atan2(dy, dx); // -PI..PI
+        
+        // Определяем сектор (8 направлений)
+        let dirName = '';
+        const sector = Math.round(angle / (Math.PI/4));
+        
+        // Газ/тормоз (вертикаль)
+        if (Math.abs(dy) > Math.abs(dx) * 0.7 || normalizedDist < 0.3) {
+          joystickDY = -dy / maxR; // инвертируем: вверх = -dy = газ
+        } else {
+          joystickDY = 0;
+        }
+        
+        // Поворот (горизонталь)
+        if (Math.abs(dx) > Math.abs(dy) * 0.7 || normalizedDist < 0.3) {
+          joystickDX = dx / maxR;
+        } else {
+          joystickDX = 0;
+        }
+        
+        // Название направления
+        const dirs = ['▶','↗','▲','↖','◀','↙','▼','↘','▶'];
+        dirName = dirs[sector + 4];
+        joystickDirIndicator.textContent = dirName;
+      } else {
+        joystickDX = 0;
+        joystickDY = 0;
+        joystickDirIndicator.textContent = '';
+      }
+    }
+
+    function resetJoystick() {
+      joystickThumb.style.left = '50%';
+      joystickThumb.style.top = '50%';
+      joystickThumb.classList.remove('active');
+      joystickDX = 0;
+      joystickDY = 0;
+      joystickActive = false;
+      joystickPointerId = null;
+      joystickDirIndicator.textContent = '';
+    }
+
+    if (isMobile) {
+      joystickContainer.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        joystickActive = true;
+        joystickPointerId = e.pointerId;
+        joystickThumb.classList.add('active');
+        joystickContainer.setPointerCapture(e.pointerId);
+        updateJoystickThumb(e.clientX, e.clientY);
+      });
+
+      joystickContainer.addEventListener('pointermove', (e) => {
+        if (!joystickActive || e.pointerId !== joystickPointerId) return;
+        e.preventDefault();
+        updateJoystickThumb(e.clientX, e.clientY);
+      });
+
+      joystickContainer.addEventListener('pointerup', (e) => {
+        if (e.pointerId !== joystickPointerId) return;
+        e.preventDefault();
+        resetJoystick();
+      });
+
+      joystickContainer.addEventListener('pointercancel', (e) => {
+        resetJoystick();
+      });
+
+      joystickContainer.addEventListener('lostpointercapture', () => {
+        resetJoystick();
+      });
+    }
 
     // Ghost car (remote player)
     const ghost = { x:5, z:5, yaw:0, active:false };
@@ -477,7 +652,6 @@
       return m;
     }
 
-    // ─── Render car helper ────────────────────────────────────
     function renderCar(x, z, yaw, tintColor = null) {
       if (carParts.length === 0) return;
       const cm = carMatrix(x, z, yaw);
@@ -492,7 +666,6 @@
           gl.uniform3fv(su.color, part.color);
         }
         
-        // Применяем оттенок
         if (tintColor) {
           gl.uniform3fv(su.tint, tintColor);
         } else {
@@ -504,7 +677,6 @@
       }
     }
 
-    // ─── Render ───────────────────────────────────────────────
     function renderScene(view, proj, eye, fog, renderGhost=true) {
       gl.useProgram(sceneProg);
       gl.uniformMatrix4fv(su.view, false, view);
@@ -512,7 +684,6 @@
       gl.uniform3fv(su.eye, eye);
       gl.uniform1f(su.fog, fog);
 
-      // Ground
       const identity = mat4.create();
       gl.uniform1f(su.useTex, 0);
       gl.uniform3fv(su.color, [0.555,0.549,0.375]);
@@ -521,7 +692,6 @@
       bindMesh(groundMesh);
       gl.drawElements(gl.TRIANGLES, groundMesh.count, gl.UNSIGNED_SHORT, 0);
 
-      // Track
       gl.uniform1f(su.useTex, 1);
       gl.uniform3fv(su.tint, [0, 0, 0]);
       gl.activeTexture(gl.TEXTURE0);
@@ -532,10 +702,8 @@
       bindMesh(trackMesh);
       gl.drawElements(gl.TRIANGLES, trackMesh.count, gl.UNSIGNED_SHORT, 0);
 
-      // Local car - без оттенка
       renderCar(carX, carZ, carYaw);
 
-      // Ghost car - с синим оттенком
       if (renderGhost && ghost.active) {
         renderCar(ghost.x, ghost.z, ghost.yaw, [0.2, 0.5, 1.0]);
       }
@@ -593,18 +761,37 @@
     function updateOverlayQuads() {
       const w = canvas.width, h = canvas.height;
       const dpr = devicePixelRatio;
-      const mmSize = Math.min(w, h) * 0.5;
-      const mmX = w - mmSize - 30*dpr, mmY = h - mmSize - 30*dpr;
-      mmNdcX = (mmX/w)*2-1; mmNdcY = (mmY/h)*2-1;
-      mmNdcW = (mmSize/w)*2; mmNdcH = (mmSize/h)*2;
+      
+      if (isMobile) {
+        // На телефоне миникарта и PiP слева
+        const mmSize = Math.min(w, h) * 0.4;
+        const mmX = 30 * dpr;
+        const mmY = h - mmSize - 30 * dpr;
+        mmNdcX = (mmX/w)*2-1; mmNdcY = (mmY/h)*2-1;
+        mmNdcW = (mmSize/w)*2; mmNdcH = (mmSize/h)*2;
+        
+        const pipW = w * 0.35;
+        const pipH = pipW * (PIP_HEIGHT/PIP_WIDTH);
+        const pipX = 30 * dpr;
+        const pipY = 80 * dpr;
+        const pX = (pipX/w)*2-1, pY = (pipY/h)*2-1;
+        pipQuad = createQuad(pX, pY, (pipW/w)*2, (pipH/h)*2);
+      } else {
+        // На десктопе справа внизу как было
+        const mmSize = Math.min(w, h) * 0.5;
+        const mmX = w - mmSize - 30*dpr, mmY = h - mmSize - 30*dpr;
+        mmNdcX = (mmX/w)*2-1; mmNdcY = (mmY/h)*2-1;
+        mmNdcW = (mmSize/w)*2; mmNdcH = (mmSize/h)*2;
+        
+        const pipW = w*0.32, pipH = pipW*(PIP_HEIGHT/PIP_WIDTH);
+        const pipX = w - pipW - 30*dpr, pipY = 30*dpr;
+        const pX = (pipX/w)*2-1, pY = (pipY/h)*2-1;
+        pipQuad = createQuad(pX, pY, (pipW/w)*2, (pipH/h)*2);
+      }
+      
       minimapQuad = createQuad(mmNdcX, mmNdcY, mmNdcW, mmNdcH);
       mmCenterX = mmNdcX + mmNdcW/2;
       mmCenterY = mmNdcY + mmNdcH/2;
-
-      const pipW = w*0.32, pipH = pipW*(PIP_HEIGHT/PIP_WIDTH);
-      const pipX = w - pipW - 30*dpr, pipY = 30*dpr;
-      const pX = (pipX/w)*2-1, pY = (pipY/h)*2-1;
-      pipQuad = createQuad(pX, pY, (pipW/w)*2, (pipH/h)*2);
     }
     updateOverlayQuads();
 
@@ -747,10 +934,11 @@
 
       if (carParts.length === 0) { requestAnimationFrame(gameLoop); return; }
 
-      const gas   = keys['KeyW'] || keys['ArrowUp'];
-      const brake = keys['KeyS'] || keys['ArrowDown'];
-      const left  = keys['KeyA'] || keys['ArrowLeft'];
-      const right = keys['KeyD'] || keys['ArrowRight'];
+      // Комбинируем клавиатуру и джойстик
+      const gas   = keys['KeyW'] || keys['ArrowUp'] || (joystickDY < -0.15);
+      const brake = keys['KeyS'] || keys['ArrowDown'] || (joystickDY > 0.15);
+      const left  = keys['KeyA'] || keys['ArrowLeft'] || (joystickDX < -0.15);
+      const right = keys['KeyD'] || keys['ArrowRight'] || (joystickDX > 0.15);
 
       if (gas)        carSpeed = Math.min(carSpeed + ACCELERATION*dt, MAX_SPEED);
       else if (brake) carSpeed = Math.max(carSpeed - BRAKE_FORCE*dt,  -MAX_SPEED*0.5);
@@ -809,8 +997,12 @@
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
       renderMinimap(minimapQuad);
-      renderMarkerNDC(mmCenterX, mmCenterY, [1.0, 0.2, 0.4], 0.7);
+      renderMarkerNDC(mmCenterX, mmCenterY, [1.0, 0.2, 0.4], 2.0);
       
+      if (ghost.active) {
+        const [gx, gy] = worldToMinimapNDC(ghost.x, ghost.z);
+        renderMarkerNDC(gx, gy, [0.2, 0.7, 1.0], 1.0);
+      }
 
       renderPIP(pipQuad);
 
