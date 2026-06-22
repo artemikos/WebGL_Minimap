@@ -106,7 +106,13 @@
     }
     input[type=text]::placeholder { color:#334; }
     input[type=text]:focus { border-color:#00f5d4; }
-    .input-row .btn { width:auto; padding:10px 16px; flex-shrink:0; }
+    
+    .btn-small {
+      width:auto; 
+      padding:10px 12px; 
+      flex-shrink:0;
+      font-size:11px;
+    }
 
     #status-msg {
       margin-top:18px;
@@ -159,7 +165,8 @@
       <div class="lobby-section-label">Подключиться к другу</div>
       <div class="input-row">
         <input type="text" id="peer-id-input" placeholder="Вставь ID хоста…" maxlength="36" autocomplete="off" spellcheck="false">
-        <button class="btn" id="btn-join">Go</button>
+        <button class="btn btn-small" id="btn-paste" title="Вставить из буфера обмена">📋</button>
+        <button class="btn btn-small" id="btn-join">Go</button>
       </div>
 
       <div id="status-msg"></div>
@@ -437,20 +444,23 @@
     let camX=0, camY=3.5, camZ=-7;
     const keys = {};
     
-    // Исправленные обработчики клавиатуры — проверяем фокус на поле ввода
+    // Исправленные обработчики клавиатуры
     addEventListener('keydown', e => {
-      const tag = document.activeElement?.tagName;
-      const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable;
-      if (isInput) return; // Не блокируем ввод текста
+      // Проверяем, не является ли активный элемент полем ввода
+      const activeEl = document.activeElement;
+      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
+        return; // Не блокируем ввод в поля
+      }
       
       keys[e.code] = true;
       e.preventDefault();
     });
     
     addEventListener('keyup', e => {
-      const tag = document.activeElement?.tagName;
-      const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable;
-      if (isInput) return;
+      const activeEl = document.activeElement;
+      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
+        return;
+      }
       
       keys[e.code] = false;
     });
@@ -613,6 +623,7 @@
     const hudMyId   = document.getElementById('hud-my-id');
     const hudStatus = document.getElementById('hud-peer-status');
     const myIdPill  = document.getElementById('my-id-pill');
+    const peerIdInput = document.getElementById('peer-id-input');
 
     function setStatus(msg, type='') {
       statusMsg.textContent = msg;
@@ -670,6 +681,20 @@
       conn.on('error', err => console.error('Conn error:', err));
     }
 
+    // Кнопка вставки из буфера обмена
+    document.getElementById('btn-paste').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          peerIdInput.value = text.trim();
+          setStatus('Вставлено из буфера!', 'ok');
+        }
+      } catch (err) {
+        setStatus('Не удалось вставить (нажми Ctrl+V в поле)', 'err');
+        peerIdInput.focus();
+      }
+    });
+
     // Lobby buttons
     document.getElementById('btn-host').addEventListener('click', () => {
       setStatus('Создаём комнату…');
@@ -681,7 +706,7 @@
     });
 
     document.getElementById('btn-join').addEventListener('click', () => {
-      const targetId = document.getElementById('peer-id-input').value.trim();
+      const targetId = peerIdInput.value.trim();
       if (!targetId) { setStatus('Введи ID хоста', 'err'); return; }
       setStatus('Подключаемся…');
       initPeer();
