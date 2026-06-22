@@ -2,507 +2,795 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, touch-action: manipulation">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>RTT Racing</title>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/gl-matrix@3.4.3/gl-matrix-min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/webgl-obj-loader@2.0.8/dist/webgl-obj-loader.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
-    body { background:#7a9ab0; overflow:hidden; font-family:'Share Tech Mono',monospace; touch-action:manipulation; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+    body { background:#0a0a0a; overflow:hidden; font-family:'Share Tech Mono',monospace; color:#fff; }
     #c { display:block; width:100vw; height:100vh; }
-    #hud { position:fixed; inset:0; pointer-events:none; }
-    #mm { position:absolute; bottom:25px; right:25px; width:500px; height:500px; }
-    #mmc { width:500px; height:500px; display:block; border-radius:3px; border:1.5px solid #00f5d4; box-shadow:0 0 16px #00f5d455, inset 0 0 12px #00f5d411; }
-    #pip { position:absolute; top:25px; right:250px; width:280px; height:175px; }
-    #pipc { width:500px; height:350px; display:block; border-radius:3px; border:1.5px solid #ff3366; box-shadow:0 0 16px #ff336655, inset 0 0 12px #ff336611; }
-    #joystick-zone { position:fixed; bottom:40px; right:40px; width:140px; height:140px; pointer-events:auto; display:none; }
-    #joystick-base { width:140px; height:140px; border-radius:70px; background:rgba(255,255,255,0.08); border:2px solid rgba(255,255,255,0.25); position:relative; }
-    #joystick-stick { width:60px; height:60px; border-radius:30px; background:rgba(255,255,255,0.25); border:2px solid rgba(255,255,255,0.4); position:absolute; top:40px; left:40px; }
-    @media (max-width:768px) {
-      #mm { bottom:10px; left:10px; right:auto; width:150px; height:150px; }
-      #mmc { width:150px; height:150px; }
-      #pip { top:10px; left:10px; right:auto; width:160px; height:100px; }
-      #pipc { width:160px; height:100px; }
-      #joystick-zone { display:block; right:30px; bottom:30px; }
+
+    /* ── Lobby overlay ── */
+    #lobby {
+      position:fixed; inset:0;
+      background: rgba(6,10,8,0.96);
+      display:flex; align-items:center; justify-content:center;
+      z-index:100;
+    }
+    #lobby.hidden { display:none; }
+
+    .lobby-box {
+      width:380px;
+      border:1px solid #00f5d4;
+      padding:36px 32px;
+      position:relative;
+    }
+    .lobby-box::before {
+      content:'';
+      position:absolute; top:-1px; left:16px; right:16px; height:2px;
+      background:#00f5d4;
+    }
+
+    .lobby-title {
+      font-size:22px;
+      letter-spacing:0.18em;
+      text-transform:uppercase;
+      color:#00f5d4;
+      margin-bottom:6px;
+    }
+    .lobby-sub {
+      font-size:11px;
+      color:#556;
+      letter-spacing:0.1em;
+      margin-bottom:32px;
+    }
+
+    .lobby-section-label {
+      font-size:10px;
+      letter-spacing:0.15em;
+      color:#556;
+      text-transform:uppercase;
+      margin-bottom:8px;
+    }
+
+    .btn {
+      display:block; width:100%;
+      padding:11px 0;
+      background:transparent;
+      border:1px solid #00f5d4;
+      color:#00f5d4;
+      font-family:'Share Tech Mono',monospace;
+      font-size:13px;
+      letter-spacing:0.12em;
+      cursor:pointer;
+      text-transform:uppercase;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn:hover { background:#00f5d4; color:#060a08; }
+    .btn:disabled { opacity:0.35; cursor:default; }
+    .btn:disabled:hover { background:transparent; color:#00f5d4; }
+
+    .btn-secondary {
+      border-color:#334;
+      color:#778;
+    }
+    .btn-secondary:hover { background:#1a2020; color:#aab; }
+
+    .divider {
+      display:flex; align-items:center; gap:10px;
+      margin:20px 0;
+      color:#334;
+      font-size:10px;
+      letter-spacing:0.12em;
+    }
+    .divider::before, .divider::after {
+      content:''; flex:1; height:1px; background:#1e2a28;
+    }
+
+    .input-row {
+      display:flex; gap:8px; margin-bottom:8px;
+    }
+    input[type=text] {
+      flex:1;
+      background:#0d1614;
+      border:1px solid #1e3030;
+      color:#00f5d4;
+      font-family:'Share Tech Mono',monospace;
+      font-size:13px;
+      padding:10px 12px;
+      outline:none;
+      letter-spacing:0.06em;
+    }
+    input[type=text]::placeholder { color:#334; }
+    input[type=text]:focus { border-color:#00f5d4; }
+    .input-row .btn { width:auto; padding:10px 16px; flex-shrink:0; }
+
+    #status-msg {
+      margin-top:18px;
+      font-size:11px;
+      letter-spacing:0.08em;
+      min-height:16px;
+      color:#556;
+    }
+    #status-msg.ok  { color:#00f5d4; }
+    #status-msg.err { color:#ff4466; }
+
+    /* ── HUD ── */
+    #hud {
+      position:fixed; top:0; left:0; right:0;
+      pointer-events:none;
+      padding:18px 24px;
+      display:flex; align-items:flex-start; justify-content:space-between;
+      z-index:10;
+    }
+    #hud.hidden { display:none; }
+
+    .hud-pill {
+      background:rgba(6,10,8,0.78);
+      border:1px solid #1e3030;
+      padding:7px 14px;
+      font-size:11px;
+      letter-spacing:0.1em;
+      color:#556;
+    }
+    .hud-pill span { color:#00f5d4; }
+
+    #my-id-pill { cursor:pointer; pointer-events:all; }
+    #my-id-pill:hover { border-color:#00f5d4; }
+    #my-id-pill title-tip {
+      display:none;
     }
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <div id="hud">
-    <div id="mm"><canvas id="mmc"></canvas></div>
-    <div id="pip"><canvas id="pipc"></canvas></div>
-    <div id="joystick-zone">
-      <div id="joystick-base"><div id="joystick-stick"></div></div>
+
+  <!-- Lobby -->
+  <div id="lobby">
+    <div class="lobby-box">
+      <div class="lobby-title">RTT Racing</div>
+      <div class="lobby-sub">MULTIPLAYER · WEBGL · 1V1</div>
+
+      <div class="lobby-section-label">Создать игру</div>
+      <button class="btn" id="btn-host">Стать хостом</button>
+
+      <div class="divider">или</div>
+
+      <div class="lobby-section-label">Подключиться к другу</div>
+      <div class="input-row">
+        <input type="text" id="peer-id-input" placeholder="Вставь ID хоста…" maxlength="36" autocomplete="off" spellcheck="false">
+        <button class="btn" id="btn-join">Go</button>
+      </div>
+
+      <div id="status-msg"></div>
+    </div>
+  </div>
+
+  <!-- HUD (показывается после старта) -->
+  <div id="hud" class="hidden">
+    <div id="my-id-pill" class="hud-pill" title="Нажми чтобы скопировать">
+      ID: <span id="hud-my-id">…</span>
+    </div>
+    <div class="hud-pill">
+      <span id="hud-peer-status">OFFLINE</span>
     </div>
   </div>
 
   <script>
     'use strict';
 
-    const { mat4, mat3 } = glMatrix;
-
-    // ========== WebGL ==========
+    const { mat4 } = glMatrix;
     const canvas = document.getElementById('c');
-    const minimapCanvas = document.getElementById('mmc');
-    const pipCanvas = document.getElementById('pipc');
-    const gl = canvas.getContext('webgl', { antialias: true });
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
 
-    // Анизотропная фильтрация
-    const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic');
-    const maxAniso = anisoExt ? gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
+    const MINIMAP_SIZE = 512;
+    const PIP_WIDTH = 640, PIP_HEIGHT = 400;
+    const TRACK_SIZE = 30, GROUND_SIZE = 500;
+    const MAX_SPEED = 20, ACCELERATION = 20, BRAKE_FORCE = 22, FRICTION = 0.97;
 
-    const MINIMAP_SIZE = 512, PIP_WIDTH = 560, PIP_HEIGHT = 350;
-    minimapCanvas.width = minimapCanvas.height = MINIMAP_SIZE;
-    pipCanvas.width = PIP_WIDTH; pipCanvas.height = PIP_HEIGHT;
+    // ─── Resize ───────────────────────────────────────────────
+    addEventListener('resize', () => {
+      canvas.width  = innerWidth  * devicePixelRatio;
+      canvas.height = innerHeight * devicePixelRatio;
+      updateOverlayQuads();
+    });
+    canvas.width  = innerWidth  * devicePixelRatio;
+    canvas.height = innerHeight * devicePixelRatio;
 
-    function compileShader(source, type) {
-      const shader = gl.createShader(type);
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      return shader;
-    }
-
-    function createProgram(vertexSource, fragmentSource) {
-      const program = gl.createProgram();
-      gl.attachShader(program, compileShader(vertexSource, gl.VERTEX_SHADER));
-      gl.attachShader(program, compileShader(fragmentSource, gl.FRAGMENT_SHADER));
-      gl.linkProgram(program);
-      return program;
-    }
-
-    const vertexShaderSource = `
-      precision highp float;
-      attribute vec3 aPosition, aNormal;
-      attribute vec2 aUV;
-      uniform mat4 uModelMatrix, uViewMatrix, uProjectionMatrix;
-      varying vec3 vWorldPosition;
-      varying vec2 vUV;
-      void main() {
-        vec4 worldPosition = uModelMatrix * vec4(aPosition, 1.0);
-        vWorldPosition = worldPosition.xyz;
-        vUV = aUV;
-        gl_Position = uProjectionMatrix * uViewMatrix * worldPosition;
-      }
-    `;
-
-    const fragmentShaderSource = `
-      precision highp float;
-      varying vec3 vWorldPosition;
-      varying vec2 vUV;
-      uniform vec3 uEyePosition, uGroundColor;
-      uniform float uFogDensity;
-      uniform sampler2D uTexture;
-      uniform float uUseTexture;
-      void main() {
-        vec3 color = uUseTexture > 0.5 ? texture2D(uTexture, vUV).rgb : uGroundColor;
-        float dist = length(uEyePosition - vWorldPosition);
-        float fog = exp(-dist * dist * uFogDensity * 0.3);
-        gl_FragColor = vec4(mix(vec3(0.53, 0.67, 0.82), color, clamp(fog, 0.0, 1.0)), 1.0);
-      }
-    `;
-
-    const program = createProgram(vertexShaderSource, fragmentShaderSource);
-
-    const uniforms = {
-      modelMatrix:      gl.getUniformLocation(program, 'uModelMatrix'),
-      viewMatrix:       gl.getUniformLocation(program, 'uViewMatrix'),
-      projectionMatrix: gl.getUniformLocation(program, 'uProjectionMatrix'),
-      eyePosition:      gl.getUniformLocation(program, 'uEyePosition'),
-      fogDensity:       gl.getUniformLocation(program, 'uFogDensity'),
-      texture:          gl.getUniformLocation(program, 'uTexture'),
-      useTexture:       gl.getUniformLocation(program, 'uUseTexture'),
-      groundColor:      gl.getUniformLocation(program, 'uGroundColor')
-    };
-
-    // ========== Буферы ==========
-    function createVertexBuffer(data) {
-      const buffer = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-      return buffer;
-    }
-
-    function createIndexBuffer(data) {
-      const buffer = gl.createBuffer();
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(data), gl.STATIC_DRAW);
-      return buffer;
-    }
-
-    function createMesh(vertices, indices) {
-      return { vertexBuffer: createVertexBuffer(vertices), indexBuffer: createIndexBuffer(indices), indexCount: indices.length };
-    }
-
-    function bindMesh(mesh) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
-      const posLoc = gl.getAttribLocation(program, 'aPosition');
-      const normLoc = gl.getAttribLocation(program, 'aNormal');
-      const uvLoc = gl.getAttribLocation(program, 'aUV');
-      gl.enableVertexAttribArray(posLoc);
-      gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 32, 0);
-      gl.enableVertexAttribArray(normLoc);
-      gl.vertexAttribPointer(normLoc, 3, gl.FLOAT, false, 32, 12);
-      gl.enableVertexAttribArray(uvLoc);
-      gl.vertexAttribPointer(uvLoc, 2, gl.FLOAT, false, 32, 24);
-    }
-
-    function createPlane(size, repeatCount) {
-      if (repeatCount === undefined) repeatCount = 1;
-      const vertices = [
-        -size, 0, -size,  0, 1, 0,  0, 0,
-         size, 0, -size,  0, 1, 0,  repeatCount, 0,
-         size, 0,  size,  0, 1, 0,  repeatCount, repeatCount,
-        -size, 0,  size,  0, 1, 0,  0, repeatCount
-      ];
-      return createMesh(vertices, [0, 1, 2, 0, 2, 3]);
-    }
-
-    function createFramebuffer(width, height) {
-      const texture = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, texture);
+    // ─── FBO ──────────────────────────────────────────────────
+    function createFBO(width, height) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      const depthBuffer = gl.createRenderbuffer();
-      gl.bindRenderbuffer(gl.RENDERBUFFER, depthBuffer);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const depth = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
       const fbo = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthBuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      return { fbo, width, height };
+      return { fbo, tex, width, height };
+    }
+    const minimapRT = createFBO(MINIMAP_SIZE, MINIMAP_SIZE);
+    const pipRT     = createFBO(PIP_WIDTH, PIP_HEIGHT);
+
+    // ─── Shaders ──────────────────────────────────────────────
+    function compileShader(src, type) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    function createProgram(vs, fs) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compileShader(vs, gl.VERTEX_SHADER));
+      gl.attachShader(p, compileShader(fs, gl.FRAGMENT_SHADER));
+      gl.linkProgram(p);
+      return p;
     }
 
-    const minimapFBO = createFramebuffer(MINIMAP_SIZE, MINIMAP_SIZE);
-    const pipFBO = createFramebuffer(PIP_WIDTH, PIP_HEIGHT);
+    const sceneVS = `#version 100
+      precision highp float;
+      attribute vec3 aPos, aNorm; attribute vec2 aUV;
+      uniform mat4 uModel, uView, uProj;
+      varying vec3 vPos; varying vec2 vUV;
+      void main() {
+        vec4 wpos = uModel * vec4(aPos, 1.0);
+        vPos = wpos.xyz; vUV = aUV;
+        gl_Position = uProj * uView * wpos;
+      }`;
 
-    const TRACK_SIZE = 30, GROUND_SIZE = 500;
-    const identityMatrix = mat4.create();
-    const groundColor = [0.5551, 0.5491, 0.3749];
+    const sceneFS = `#version 100
+      precision highp float;
+      varying vec3 vPos; varying vec2 vUV;
+      uniform vec3 uEye, uColor;
+      uniform float uFog, uUseTex;
+      uniform sampler2D uTex;
+      void main() {
+        vec3 col = uUseTex > 0.5 ? texture2D(uTex, vUV).rgb : uColor;
+        float d = length(uEye - vPos);
+        float fog = exp(-d * d * uFog * 0.3);
+        gl_FragColor = vec4(mix(vec3(0.53,0.67,0.82), col, clamp(fog,0.0,1.0)), 1.0);
+      }`;
 
-    // ========== Функция для применения анизотропии ==========
-    function applyAniso(texture) {
-      if (anisoExt && maxAniso > 1) {
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(maxAniso, 4));
-      }
+    const overlayVS = `#version 100
+      precision highp float;
+      attribute vec2 aPos, aUV; varying vec2 vUV;
+      void main() { vUV = aUV; gl_Position = vec4(aPos, 0.0, 1.0); }`;
+
+    const overlayFS = `#version 100
+      precision highp float;
+      varying vec2 vUV;
+      uniform sampler2D uTex;
+      uniform float uCircle, uOpacity, uBorderW;
+      uniform vec3 uBorderC;
+      void main() {
+        vec4 tex = texture2D(uTex, vUV);
+        float alpha; vec3 color;
+        if (uCircle > 0.5) {
+          float d = length(vUV - 0.5);
+          float r = 0.46;
+          alpha = d < r ? 1.0 : 0.0;
+          float border = step(r - uBorderW, d) * step(d, r);
+          color = mix(tex.rgb, uBorderC, border);
+        } else {
+          alpha = 1.0;
+          float bx = step(0.0, vUV.x)*step(vUV.x, uBorderW) + step(1.0-uBorderW, vUV.x)*step(vUV.x, 1.0);
+          float by = step(0.0, vUV.y)*step(vUV.y, uBorderW) + step(1.0-uBorderW, vUV.y)*step(vUV.y, 1.0);
+          color = mix(tex.rgb, uBorderC, clamp(bx+by,0.0,1.0));
+        }
+        gl_FragColor = vec4(color, tex.a * alpha * uOpacity);
+      }`;
+
+    const markerVS = `#version 100
+      precision highp float;
+      attribute vec2 aPos;
+      void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
+
+    const markerFS = `#version 100
+      precision highp float;
+      uniform vec3 uColor;
+      void main() { gl_FragColor = vec4(uColor, 0.9); }`;
+
+    const sceneProg   = createProgram(sceneVS, sceneFS);
+    const overlayProg = createProgram(overlayVS, overlayFS);
+    const markerProg  = createProgram(markerVS, markerFS);
+
+    const su = {
+      model:  gl.getUniformLocation(sceneProg, 'uModel'),
+      view:   gl.getUniformLocation(sceneProg, 'uView'),
+      proj:   gl.getUniformLocation(sceneProg, 'uProj'),
+      eye:    gl.getUniformLocation(sceneProg, 'uEye'),
+      fog:    gl.getUniformLocation(sceneProg, 'uFog'),
+      color:  gl.getUniformLocation(sceneProg, 'uColor'),
+      tex:    gl.getUniformLocation(sceneProg, 'uTex'),
+      useTex: gl.getUniformLocation(sceneProg, 'uUseTex')
+    };
+    const ou = {
+      tex:     gl.getUniformLocation(overlayProg, 'uTex'),
+      circle:  gl.getUniformLocation(overlayProg, 'uCircle'),
+      opacity: gl.getUniformLocation(overlayProg, 'uOpacity'),
+      borderC: gl.getUniformLocation(overlayProg, 'uBorderC'),
+      borderW: gl.getUniformLocation(overlayProg, 'uBorderW')
+    };
+    const mu = { color: gl.getUniformLocation(markerProg, 'uColor') };
+
+    // ─── Geometry helpers ─────────────────────────────────────
+    function createMesh(verts, indices) {
+      const vb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+      const ib = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+      return { vb, ib, count: indices.length };
     }
+    function bindMesh(m) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib);
+      const stride = 32;
+      const p  = gl.getAttribLocation(sceneProg, 'aPos');
+      const n  = gl.getAttribLocation(sceneProg, 'aNorm');
+      const uv = gl.getAttribLocation(sceneProg, 'aUV');
+      gl.enableVertexAttribArray(p);  gl.vertexAttribPointer(p,  3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(n);  gl.vertexAttribPointer(n,  3, gl.FLOAT, false, stride, 12);
+      gl.enableVertexAttribArray(uv); gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, stride, 24);
+    }
+    function createQuad(x, y, w, h) {
+      const x2 = x+w, y2 = y+h;
+      const v = new Float32Array([x,y,0,0, x2,y,1,0, x,y2,0,1, x2,y2,1,1]);
+      const vb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+      gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      return { vb, count:4 };
+    }
+    function bindQuad(q) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, q.vb);
+      const stride = 16;
+      const p  = gl.getAttribLocation(overlayProg, 'aPos');
+      const uv = gl.getAttribLocation(overlayProg, 'aUV');
+      gl.enableVertexAttribArray(p);  gl.vertexAttribPointer(p,  2, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(uv); gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, stride, 8);
+    }
+    function createPlane(size, rU=1, rV=rU) {
+      const s = size;
+      return createMesh([
+        -s,0,-s, 0,1,0, 0,0,
+         s,0,-s, 0,1,0, rU,0,
+         s,0, s, 0,1,0, rU,rV,
+        -s,0, s, 0,1,0, 0,rV
+      ], [0,1,2, 0,2,3]);
+    }
+
+    const groundMesh = createPlane(GROUND_SIZE, 50);
+    const trackMesh  = createPlane(TRACK_SIZE, 1);
 
     function loadTexture(url) {
-      const texture = gl.createTexture();
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.onload = function() {
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-        const pot = function(x) { return (x & (x - 1)) === 0 && x !== 0; };
-        if (pot(image.width) && pot(image.height)) {
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-          gl.generateMipmap(gl.TEXTURE_2D);
-        } else {
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        }
+      const tex = gl.createTexture();
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        applyAniso(texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       };
-      image.src = url;
-      return texture;
+      img.src = url;
+      return tex;
     }
+    const trackTex = loadTexture('track2.jpg');
 
-    function createGroundTexture() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 256;
-      const ctx = canvas.getContext('2d');
-      const baseR = Math.floor(groundColor[0] * 255);
-      const baseG = Math.floor(groundColor[1] * 255);
-      const baseB = Math.floor(groundColor[2] * 255);
-      ctx.fillStyle = 'rgb(' + baseR + ', ' + baseG + ', ' + baseB + ')';
-      ctx.fillRect(0, 0, 256, 256);
-      const imageData = ctx.getImageData(0, 0, 256, 256);
-      const data = imageData.data;
-      for (let i = 0; i < data.length; i += 4) {
-        const noise = (Math.random() - 0.5) * 25;
-        data[i] = Math.min(255, Math.max(0, data[i] + noise));
-        data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + noise * 0.8));
-        data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + noise * 0.5));
-      }
-      ctx.putImageData(imageData, 0, 0);
-      const texture = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-      applyAniso(texture);
-      return texture;
-    }
-
-    const trackTexture = loadTexture('track2.jpg');
-    const groundTexture = createGroundTexture();
-    const trackMesh = createPlane(TRACK_SIZE, 1);
-    const groundMesh = createPlane(GROUND_SIZE, 50);
-
-    // ========== Загрузка модели ==========
+    // ─── Car model ────────────────────────────────────────────
     let carParts = [];
-
-    async function loadCarModel() {
-      const basePath = 'models/JJJPK8S25966P0XTQO0Z34BN2_obj/';
-      const modelName = 'JJJPK8S25966P0XTQO0Z34BN2';
-      const model = await OBJ.downloadModels([{ name: modelName, obj: basePath + modelName + '.obj', mtl: basePath + modelName + '.mtl', downloadMtlTextures: true, mtlTextureRoot: basePath }]);
-      const mesh = model[modelName];
-      const vertices = mesh.vertices;
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-      for (let i = 0; i < vertices.length; i += 3) {
-        minX = Math.min(minX, vertices[i]); maxX = Math.max(maxX, vertices[i]);
-        minY = Math.min(minY, vertices[i + 1]); maxY = Math.max(maxY, vertices[i + 1]);
-        minZ = Math.min(minZ, vertices[i + 2]); maxZ = Math.max(maxZ, vertices[i + 2]);
+    async function loadCar() {
+      const base = 'models/JJJPK8S25966P0XTQO0Z34BN2_obj/';
+      const name = 'JJJPK8S25966P0XTQO0Z34BN2';
+      const model = await OBJ.downloadModels([{
+        name, obj: base + name + '.obj', mtl: base + name + '.mtl',
+        downloadMtlTextures: true, mtlTextureRoot: base
+      }]);
+      const mesh = model[name];
+      const verts = mesh.vertices;
+      let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity;
+      for (let i=0; i<verts.length; i+=3) {
+        minX=Math.min(minX,verts[i]);   maxX=Math.max(maxX,verts[i]);
+        minY=Math.min(minY,verts[i+1]); maxY=Math.max(maxY,verts[i+1]);
+        minZ=Math.min(minZ,verts[i+2]); maxZ=Math.max(maxZ,verts[i+2]);
       }
-      const scale = 2.2 / Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1);
-      const centerX = (minX + maxX) / 2, centerY = minY, centerZ = (minZ + maxZ) / 2;
-      for (let groupIndex = 0; groupIndex < mesh.indicesPerMaterial.length; groupIndex++) {
-        const indices = mesh.indicesPerMaterial[groupIndex];
-        const material = mesh.materialsByIndex[groupIndex];
-        const interleavedVertices = [];
-        for (const index of indices) {
-          const px = (vertices[index * 3] - centerX) * scale;
-          const py = (vertices[index * 3 + 1] - centerY) * scale;
-          const pz = (vertices[index * 3 + 2] - centerZ) * scale;
-          const nx = mesh.vertexNormals[index * 3] || 0;
-          const ny = mesh.vertexNormals[index * 3 + 1] || 1;
-          const nz = mesh.vertexNormals[index * 3 + 2] || 0;
-          const u = mesh.textures[index * 2] || 0;
-          const v = mesh.textures[index * 2 + 1] || 0;
-          interleavedVertices.push(px, py, pz, nx, ny, nz, u, v);
+      const scale = 2.2 / Math.max(maxX-minX, maxY-minY, maxZ-minZ, 1);
+      const cx = (minX+maxX)/2, cz = (minZ+maxZ)/2;
+      for (let gi=0; gi<mesh.indicesPerMaterial.length; gi++) {
+        const indices = mesh.indicesPerMaterial[gi];
+        const mat = mesh.materialsByIndex[gi];
+        const iv = [];
+        for (const idx of indices) {
+          iv.push(
+            (verts[idx*3]-cx)*scale, (verts[idx*3+1]-minY)*scale, (verts[idx*3+2]-cz)*scale,
+            mesh.vertexNormals[idx*3]||0, mesh.vertexNormals[idx*3+1]||1, mesh.vertexNormals[idx*3+2]||0,
+            mesh.textures[idx*2]||0, mesh.textures[idx*2+1]||0
+          );
         }
-        const sequentialIndices = Array.from({ length: indices.length }, (_, i) => i);
-        let partTexture = null;
-        if (material && material.mapDiffuse && material.mapDiffuse.texture) {
-          partTexture = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, partTexture);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, material.mapDiffuse.texture);
+        let tex = null;
+        if (mat?.mapDiffuse?.texture) {
+          tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mat.mapDiffuse.texture);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          applyAniso(partTexture);
         }
-        const partColor = material && material.diffuse ? material.diffuse : [0.8, 0.8, 0.8];
-        carParts.push({ mesh: createMesh(interleavedVertices, sequentialIndices), texture: partTexture, color: partColor });
+        carParts.push({ mesh: createMesh(iv, Array.from({length:indices.length},(_,i)=>i)), tex, color: mat?.diffuse||[0.8,0.8,0.8] });
       }
     }
 
-    let carX = 0, carZ = 0, carYaw = 0, carSpeed = 0;
-    let cameraX = 0, cameraY = 3.5, cameraZ = -7;
-    const MAX_SPEED = 20, ACCELERATION = 20, BRAKE_FORCE = 22, FRICTION = 0.97;
+    // ─── Game state ───────────────────────────────────────────
+    let carX=0, carZ=0, carYaw=0, carSpeed=0;
+    let camX=0, camY=3.5, camZ=-7;
     const keys = {};
+    addEventListener('keydown', e => { keys[e.code]=true;  e.preventDefault(); });
+    addEventListener('keyup',   e => { keys[e.code]=false; });
 
-    const isMobile = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent) || window.innerWidth < 768;
-    if (isMobile) document.getElementById('joystick-zone').style.display = 'block';
+    // Ghost car (remote player)
+    const ghost = { x:5, z:5, yaw:0, active:false };
 
-    const joystickStick = document.getElementById('joystick-stick');
-    const joystickBase = document.getElementById('joystick-base');
-    let joystickActive = false;
-
-    joystickBase.addEventListener('touchstart', function(event) { event.preventDefault(); joystickActive = true; updateJoystick(event.touches[0]); });
-    joystickBase.addEventListener('touchmove', function(event) { event.preventDefault(); if (joystickActive) updateJoystick(event.touches[0]); });
-    joystickBase.addEventListener('touchend', function() { joystickActive = false; joystickStick.style.top = '40px'; joystickStick.style.left = '40px'; keys['KeyW'] = keys['KeyS'] = keys['KeyA'] = keys['KeyD'] = false; });
-
-    function updateJoystick(touch) {
-      const rect = joystickBase.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      let dx = touch.clientX - centerX;
-      let dy = touch.clientY - centerY;
-      const maxRadius = 40;
-      const dist = Math.hypot(dx, dy);
-      if (dist > maxRadius) { dx = (dx / dist) * maxRadius; dy = (dy / dist) * maxRadius; }
-      joystickStick.style.left = (40 + dx) + 'px';
-      joystickStick.style.top = (40 + dy) + 'px';
-      const threshold = 15;
-      keys['KeyW'] = dy < -threshold;
-      keys['KeyS'] = dy > threshold;
-      keys['KeyA'] = dx < -threshold;
-      keys['KeyD'] = dx > threshold;
+    function carMatrix(x, z, yaw) {
+      const m = mat4.create();
+      mat4.translate(m, m, [x, 0.28, z]);
+      mat4.rotateY(m, m, yaw);
+      return m;
     }
 
-    addEventListener('keydown', function(event) { keys[event.code] = true; event.preventDefault(); });
-    addEventListener('keyup', function(event) { keys[event.code] = false; });
-    addEventListener('resize', function() { canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; });
-    canvas.width = innerWidth * devicePixelRatio;
-    canvas.height = innerHeight * devicePixelRatio;
+    // ─── Render ───────────────────────────────────────────────
+    function renderScene(view, proj, eye, fog, renderGhost=true) {
+      gl.useProgram(sceneProg);
+      gl.uniformMatrix4fv(su.view, false, view);
+      gl.uniformMatrix4fv(su.proj, false, proj);
+      gl.uniform3fv(su.eye, eye);
+      gl.uniform1f(su.fog, fog);
 
-    function createCarMatrix(x, z, yaw) {
-      const matrix = mat4.create();
-      mat4.translate(matrix, matrix, [x, 0.28, z]);
-      mat4.rotateY(matrix, matrix, yaw);
-      return matrix;
-    }
-
-    function renderScene(viewMatrix, projectionMatrix, eyePosition, fogDensity, renderCar) {
-      if (renderCar === undefined) renderCar = true;
-      gl.useProgram(program);
-      gl.uniformMatrix4fv(uniforms.viewMatrix, false, viewMatrix);
-      gl.uniformMatrix4fv(uniforms.projectionMatrix, false, projectionMatrix);
-      gl.uniform3fv(uniforms.eyePosition, eyePosition);
-      gl.uniform1f(uniforms.fogDensity, fogDensity);
-      gl.uniform3fv(uniforms.groundColor, groundColor);
-
-      // Внешняя плоскость
-      gl.uniform1f(uniforms.useTexture, 1.0);
-      gl.uniformMatrix4fv(uniforms.modelMatrix, false, identityMatrix);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, groundTexture);
-      gl.uniform1i(uniforms.texture, 0);
+      // Ground
+      const identity = mat4.create();
+      gl.uniform1f(su.useTex, 0);
+      gl.uniform3fv(su.color, [0.555,0.549,0.375]);
+      gl.uniformMatrix4fv(su.model, false, identity);
       bindMesh(groundMesh);
-      gl.drawElements(gl.TRIANGLES, groundMesh.indexCount, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, groundMesh.count, gl.UNSIGNED_SHORT, 0);
 
-      // Трасса
-      const trackMatrix = mat4.create();
-      mat4.fromTranslation(trackMatrix, [0, 0.05, 0]);
-      gl.uniformMatrix4fv(uniforms.modelMatrix, false, trackMatrix);
+      // Track
+      gl.uniform1f(su.useTex, 1);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, trackTexture);
-      gl.uniform1i(uniforms.texture, 0);
-      gl.uniform1f(uniforms.useTexture, 1.0);
+      gl.bindTexture(gl.TEXTURE_2D, trackTex);
+      gl.uniform1i(su.tex, 0);
+      const tm = mat4.create(); mat4.fromTranslation(tm, [0,0.05,0]);
+      gl.uniformMatrix4fv(su.model, false, tm);
       bindMesh(trackMesh);
-      gl.drawElements(gl.TRIANGLES, trackMesh.indexCount, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, trackMesh.count, gl.UNSIGNED_SHORT, 0);
 
-      // Машина
-      if (renderCar && carParts.length > 0) {
-        const carMatrix = createCarMatrix(carX, carZ, carYaw);
+      // Local car
+      if (carParts.length > 0) {
+        const cm = carMatrix(carX, carZ, carYaw);
         for (const part of carParts) {
-          gl.uniformMatrix4fv(uniforms.modelMatrix, false, carMatrix);
-          if (part.texture) {
-            gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, part.texture);
-            gl.uniform1i(uniforms.texture, 0);
-            gl.uniform1f(uniforms.useTexture, 1.0);
+          gl.uniformMatrix4fv(su.model, false, cm);
+          if (part.tex) {
+            gl.uniform1f(su.useTex, 1);
+            gl.bindTexture(gl.TEXTURE_2D, part.tex);
           } else {
-            gl.uniform3fv(uniforms.groundColor, part.color);
-            gl.uniform1f(uniforms.useTexture, 0.0);
+            gl.uniform1f(su.useTex, 0);
+            gl.uniform3fv(su.color, part.color);
           }
           bindMesh(part.mesh);
-          gl.drawElements(gl.TRIANGLES, part.mesh.indexCount, gl.UNSIGNED_SHORT, 0);
+          gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
+        }
+      }
+
+      // Ghost car (tinted cyan-ish)
+      if (renderGhost && ghost.active && carParts.length > 0) {
+        const gm = carMatrix(ghost.x, ghost.z, ghost.yaw);
+        for (const part of carParts) {
+          gl.uniformMatrix4fv(su.model, false, gm);
+          // тонируем: если есть текстура — игнорируем, рисуем синим цветом
+          gl.uniform1f(su.useTex, 0);
+          const base = part.color;
+          // смешиваем исходный цвет с синим оттенком
+          gl.uniform3fv(su.color, [base[0]*0.4, base[1]*0.7+0.2, base[2]*0.9+0.1]);
+          bindMesh(part.mesh);
+          gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
         }
       }
     }
 
-    function blitFramebuffer(fbo, targetCanvas) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.fbo);
-      const pixels = new Uint8Array(fbo.width * fbo.height * 4);
-      gl.readPixels(0, 0, fbo.width, fbo.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      const context = targetCanvas.getContext('2d');
-      const imageData = context.createImageData(fbo.width, fbo.height);
-      for (let y = 0; y < fbo.height; y++) {
-        const src = y * fbo.width * 4;
-        const dst = (fbo.height - 1 - y) * fbo.width * 4;
-        imageData.data.set(pixels.subarray(src, src + fbo.width * 4), dst);
+    function renderMinimap(quad) {
+      gl.useProgram(overlayProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, minimapRT.tex);
+      gl.uniform1i(ou.tex, 0);
+      gl.uniform1f(ou.circle, 1);
+      gl.uniform1f(ou.opacity, 1);
+      gl.uniform3fv(ou.borderC, [0.0, 0.96, 0.83]);
+      gl.uniform1f(ou.borderW, 0.004);
+      bindQuad(quad);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, quad.count);
+    }
+
+    function renderPIP(quad) {
+      gl.useProgram(overlayProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, pipRT.tex);
+      gl.uniform1i(ou.tex, 0);
+      gl.uniform1f(ou.circle, 0);
+      gl.uniform1f(ou.opacity, 0.92);
+      gl.uniform3fv(ou.borderC, [0.0, 0.96, 0.83]);
+      gl.uniform1f(ou.borderW, 0.004);
+      bindQuad(quad);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, quad.count);
+    }
+
+    // Marker (triangle) on minimap in NDC
+    function renderMarkerNDC(cx, cy, color) {
+      gl.useProgram(markerProg);
+      gl.uniform3fv(mu.color, color);
+      const h=0.06, w=0.04;
+      const v = new Float32Array([cx, cy+h, cx-w, cy-h*0.4, cx+w, cy-h*0.4]);
+      const vb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+      gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      const p = gl.getAttribLocation(markerProg, 'aPos');
+      gl.enableVertexAttribArray(p);
+      gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
+      gl.deleteBuffer(vb);
+    }
+
+    let minimapQuad, pipQuad;
+    let mmNdcX, mmNdcY, mmNdcW, mmNdcH;
+    let mmCenterX, mmCenterY;
+
+    function updateOverlayQuads() {
+      const w = canvas.width, h = canvas.height;
+      const dpr = devicePixelRatio;
+      const mmSize = Math.min(w, h) * 0.5;
+      const mmX = w - mmSize - 30*dpr, mmY = h - mmSize - 30*dpr;
+      mmNdcX = (mmX/w)*2-1; mmNdcY = (mmY/h)*2-1;
+      mmNdcW = (mmSize/w)*2; mmNdcH = (mmSize/h)*2;
+      minimapQuad = createQuad(mmNdcX, mmNdcY, mmNdcW, mmNdcH);
+      mmCenterX = mmNdcX + mmNdcW/2;
+      mmCenterY = mmNdcY + mmNdcH/2;
+
+      const pipW = w*0.32, pipH = pipW*(PIP_HEIGHT/PIP_WIDTH);
+      const pipX = w - pipW - 30*dpr, pipY = 30*dpr;
+      const pX = (pipX/w)*2-1, pY = (pipY/h)*2-1;
+      pipQuad = createQuad(pX, pY, (pipW/w)*2, (pipH/h)*2);
+    }
+    updateOverlayQuads();
+
+    // Ghost marker position on minimap (world→minimap NDC)
+    // Minimap: ortho [-25,25] × [-25,25] centered on car
+    function worldToMinimapNDC(wx, wz) {
+      // relative to car, in local minimap frame
+      const VIEW = 25;
+      const dx = wx - carX, dz = wz - carZ;
+      // rotate by -carYaw (minimap up = car forward)
+      const cosY = Math.cos(-carYaw), sinY = Math.sin(-carYaw);
+      const rx = dx*cosY - dz*sinY;
+      const rz = dx*sinY + dz*cosY;
+      // map [-VIEW..VIEW] to NDC of the minimap quad
+      const nx = mmNdcX + (rx/VIEW + 1)*0.5 * mmNdcW;
+      const ny = mmNdcY + (rz/VIEW + 1)*0.5 * mmNdcH;
+      return [nx, ny];
+    }
+
+    // ─── Multiplayer (PeerJS) ─────────────────────────────────
+    let peer = null;
+    let conn = null;
+    let sendInterval = null;
+    let gameStarted = false;
+
+    const lobby     = document.getElementById('lobby');
+    const hud       = document.getElementById('hud');
+    const statusMsg = document.getElementById('status-msg');
+    const hudMyId   = document.getElementById('hud-my-id');
+    const hudStatus = document.getElementById('hud-peer-status');
+    const myIdPill  = document.getElementById('my-id-pill');
+
+    function setStatus(msg, type='') {
+      statusMsg.textContent = msg;
+      statusMsg.className = type;
+    }
+
+    function startGame() {
+      gameStarted = true;
+      lobby.classList.add('hidden');
+      hud.classList.remove('hidden');
+      requestAnimationFrame(gameLoop);
+    }
+
+    function initPeer(id) {
+      peer = id ? new Peer(id) : new Peer();
+      peer.on('open', peerId => {
+        hudMyId.textContent = peerId;
+        console.log('My peer ID:', peerId);
+      });
+      peer.on('connection', c => {
+        setupConn(c);
+        setStatus('Друг подключился!', 'ok');
+      });
+      peer.on('error', err => {
+        console.error('Peer error:', err);
+        setStatus('Ошибка соединения: ' + err.type, 'err');
+      });
+    }
+
+    function setupConn(c) {
+      conn = c;
+      conn.on('open', () => {
+        hudStatus.textContent = 'ONLINE';
+        hudStatus.style.color = '#00f5d4';
+        ghost.active = true;
+        // отправляем позицию каждые 50 мс
+        if (sendInterval) clearInterval(sendInterval);
+        sendInterval = setInterval(() => {
+          if (conn && conn.open) {
+            conn.send({ x:carX, z:carZ, yaw:carYaw });
+          }
+        }, 50);
+      });
+      conn.on('data', data => {
+        ghost.x   = data.x;
+        ghost.z   = data.z;
+        ghost.yaw = data.yaw;
+        ghost.active = true;
+      });
+      conn.on('close', () => {
+        hudStatus.textContent = 'OFFLINE';
+        hudStatus.style.color = '';
+        ghost.active = false;
+        if (sendInterval) { clearInterval(sendInterval); sendInterval=null; }
+      });
+      conn.on('error', err => console.error('Conn error:', err));
+    }
+
+    // Lobby buttons
+    document.getElementById('btn-host').addEventListener('click', () => {
+      setStatus('Создаём комнату…');
+      initPeer();
+      peer.on('open', peerId => {
+        setStatus(`Твой ID: ${peerId}  (скопируй другу)`, 'ok');
+        startGame();
+      });
+    });
+
+    document.getElementById('btn-join').addEventListener('click', () => {
+      const targetId = document.getElementById('peer-id-input').value.trim();
+      if (!targetId) { setStatus('Введи ID хоста', 'err'); return; }
+      setStatus('Подключаемся…');
+      initPeer();
+      peer.on('open', () => {
+        const c = peer.connect(targetId, { reliable:false });
+        setupConn(c);
+        c.on('open', () => {
+          setStatus('', '');
+          startGame();
+        });
+        c.on('error', err => setStatus('Не удалось подключиться', 'err'));
+      });
+    });
+
+    myIdPill.addEventListener('click', () => {
+      const id = hudMyId.textContent;
+      if (id && id !== '…') {
+        navigator.clipboard.writeText(id).then(() => {
+          const prev = myIdPill.textContent;
+          myIdPill.innerHTML = 'Скопировано!';
+          setTimeout(() => myIdPill.innerHTML = `ID: <span id="hud-my-id">${id}</span>`, 1200);
+        });
       }
-      context.putImageData(imageData, 0, 0);
-    }
+    });
 
-    function drawMinimapMarker() {
-      const context = minimapCanvas.getContext('2d');
-      context.save();
-      context.translate(MINIMAP_SIZE / 2, MINIMAP_SIZE / 2 - 5);
-      context.fillStyle = '#ff3366';
-      context.shadowColor = '#ff3366';
-      context.shadowBlur = 8;
-      context.beginPath();
-      context.moveTo(0, -18);
-      context.lineTo(-10, 12);
-      context.lineTo(10, 12);
-      context.closePath();
-      context.fill();
-      context.restore();
-    }
+    // ─── Game loop ────────────────────────────────────────────
+    let prevTime = 0;
 
-    let previousTime = 0;
+    function gameLoop(ts) {
+      const dt = Math.min((ts - prevTime) * 0.001, 0.05);
+      prevTime = ts;
 
-    function gameLoop(timestamp) {
-      const deltaTime = Math.min((timestamp - previousTime) * 0.001, 0.05);
-      previousTime = timestamp;
       if (carParts.length === 0) { requestAnimationFrame(gameLoop); return; }
 
-      const gas = keys['KeyW'] || keys['ArrowUp'];
+      // Physics
+      const gas   = keys['KeyW'] || keys['ArrowUp'];
       const brake = keys['KeyS'] || keys['ArrowDown'];
-      const left = keys['KeyA'] || keys['ArrowLeft'];
+      const left  = keys['KeyA'] || keys['ArrowLeft'];
       const right = keys['KeyD'] || keys['ArrowRight'];
 
-      if (gas) carSpeed = Math.min(carSpeed + ACCELERATION * deltaTime, MAX_SPEED);
-      else if (brake) carSpeed = Math.max(carSpeed - BRAKE_FORCE * deltaTime, -MAX_SPEED * 0.5);
-      else carSpeed *= FRICTION;
+      if (gas)        carSpeed = Math.min(carSpeed + ACCELERATION*dt, MAX_SPEED);
+      else if (brake) carSpeed = Math.max(carSpeed - BRAKE_FORCE*dt,  -MAX_SPEED*0.5);
+      else            carSpeed *= FRICTION;
 
-      const turn = (left ? 1 : 0) + (right ? -1 : 0);
-      carYaw += turn * (2.8 * deltaTime / (1.0 + Math.abs(carSpeed) * 0.12));
+      const turn = (left?1:0) + (right?-1:0);
+      carYaw += turn * (2.8*dt / (1.0 + Math.abs(carSpeed)*0.12));
+      carX   += Math.sin(carYaw) * carSpeed * dt;
+      carZ   += Math.cos(carYaw) * carSpeed * dt;
 
-      carX += Math.sin(carYaw) * carSpeed * deltaTime;
-      carZ += Math.cos(carYaw) * carSpeed * deltaTime;
+      const tx = carX - Math.sin(carYaw)*7;
+      const tz = carZ - Math.cos(carYaw)*7;
+      const s  = 1 - Math.exp(-6*dt);
+      camX += (tx - camX)*s;
+      camY += (3.0 - camY)*s;
+      camZ += (tz - camZ)*s;
 
-      const targetX = carX - Math.sin(carYaw) * 7;
-      const targetY = 3.0;
-      const targetZ = carZ - Math.cos(carYaw) * 7;
-      const smooth = 1 - Math.exp(-6 * deltaTime);
-      cameraX += (targetX - cameraX) * smooth;
-      cameraY += (targetY - cameraY) * smooth;
-      cameraZ += (targetZ - cameraZ) * smooth;
-
-      const eyePosition = [cameraX, cameraY, cameraZ];
-      const lookAtPoint = [carX + Math.sin(carYaw) * 2.5, 0.5, carZ + Math.cos(carYaw) * 2.5];
-
-      const mainViewMatrix = mat4.create();
-      mat4.lookAt(mainViewMatrix, eyePosition, lookAtPoint, [0, 1, 0]);
-      const mainProjectionMatrix = mat4.create();
-      mat4.perspective(mainProjectionMatrix, Math.PI / 3, canvas.width / canvas.height, 0.1, 200);
-
-      const minimapEye = [carX, 60, carZ];
-      const minimapViewMatrix = mat4.create();
-      mat4.lookAt(minimapViewMatrix, minimapEye, [carX, 0, carZ], [Math.sin(carYaw), 0, Math.cos(carYaw)]);
-      const minimapProjectionMatrix = mat4.create();
-      mat4.ortho(minimapProjectionMatrix, -22, 22, -22, 22, 1, 120);
-
-      gl.bindFramebuffer(gl.FRAMEBUFFER, minimapFBO.fbo);
+      // ── Minimap FBO ──
+      gl.bindFramebuffer(gl.FRAMEBUFFER, minimapRT.fbo);
       gl.viewport(0, 0, MINIMAP_SIZE, MINIMAP_SIZE);
-      gl.clearColor(0.06, 0.10, 0.08, 1);
+      gl.clearColor(0.06,0.10,0.08,1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      renderScene(minimapViewMatrix, minimapProjectionMatrix, minimapEye, 0);
-      blitFramebuffer(minimapFBO, minimapCanvas);
-      drawMinimapMarker();
+      gl.enable(gl.DEPTH_TEST);
+      const mmView = mat4.create();
+      mat4.lookAt(mmView, [carX,60,carZ], [carX,0,carZ], [Math.sin(carYaw),0,Math.cos(carYaw)]);
+      const mmProj = mat4.create();
+      mat4.ortho(mmProj, -25,25,-25,25, 1,120);
+      renderScene(mmView, mmProj, [carX,60,carZ], 0);
 
-      const pipEye = [-10, 5, -35];
-      const pipViewMatrix = mat4.create();
-      mat4.lookAt(pipViewMatrix, pipEye, [-5, -5, 0], [0, 1, 0]);
-      const pipProjectionMatrix = mat4.create();
-      mat4.perspective(pipProjectionMatrix, Math.PI / 4, PIP_WIDTH / PIP_HEIGHT, 0.1, 150);
-
-      gl.bindFramebuffer(gl.FRAMEBUFFER, pipFBO.fbo);
+      // ── PiP FBO ──
+      gl.bindFramebuffer(gl.FRAMEBUFFER, pipRT.fbo);
       gl.viewport(0, 0, PIP_WIDTH, PIP_HEIGHT);
-      gl.clearColor(0.53, 0.67, 0.82, 1);
+      gl.clearColor(0.53,0.67,0.82,1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      renderScene(pipViewMatrix, pipProjectionMatrix, pipEye, 0.0003);
-      blitFramebuffer(pipFBO, pipCanvas);
+      const pipView = mat4.create();
+      mat4.lookAt(pipView, [-10,5,-35], [-5,-5,0], [0,1,0]);
+      const pipProj = mat4.create();
+      mat4.perspective(pipProj, Math.PI/4, PIP_WIDTH/PIP_HEIGHT, 0.1, 150);
+      renderScene(pipView, pipProj, [-10,5,-35], 0.0003);
 
+      // ── Main ──
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearColor(0.53, 0.67, 0.82, 1);
+      gl.clearColor(0.53,0.67,0.82,1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      renderScene(mainViewMatrix, mainProjectionMatrix, eyePosition, 0.0002);
+      const mainView = mat4.create();
+      mat4.lookAt(mainView, [camX,camY,camZ],
+        [carX+Math.sin(carYaw)*2.5, 0.5, carZ+Math.cos(carYaw)*2.5], [0,1,0]);
+      const mainProj = mat4.create();
+      mat4.perspective(mainProj, Math.PI/3, canvas.width/canvas.height, 0.1, 200);
+      renderScene(mainView, mainProj, [camX,camY,camZ], 0.0002);
+
+      // ── Overlays ──
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      renderMinimap(minimapQuad);
+      // Маркер себя (красный) — всегда по центру
+      renderMarkerNDC(mmCenterX, mmCenterY, [1.0, 0.2, 0.4]);
+      // Маркер гоуст-машины (синий) — в мировых координатах → минимапа
+      if (ghost.active) {
+        const [gx, gy] = worldToMinimapNDC(ghost.x, ghost.z);
+        renderMarkerNDC(gx, gy, [0.2, 0.7, 1.0]);
+      }
+
+      renderPIP(pipQuad);
+
+      gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
 
       requestAnimationFrame(gameLoop);
     }
 
     gl.enable(gl.DEPTH_TEST);
-    loadCarModel().then(function() { requestAnimationFrame(gameLoop); });
+    loadCar(); // грузим модель заранее, игра стартует только после лобби
   </script>
 </body>
 </html>
