@@ -446,10 +446,9 @@
     
     // Исправленные обработчики клавиатуры
     addEventListener('keydown', e => {
-      // Проверяем, не является ли активный элемент полем ввода
       const activeEl = document.activeElement;
       if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
-        return; // Не блокируем ввод в поля
+        return;
       }
       
       keys[e.code] = true;
@@ -473,6 +472,41 @@
       mat4.translate(m, m, [x, 0.28, z]);
       mat4.rotateY(m, m, yaw);
       return m;
+    }
+
+    // ─── Render car helper ────────────────────────────────────
+    function renderCar(x, z, yaw, tintColor = null) {
+      if (carParts.length === 0) return;
+      const cm = carMatrix(x, z, yaw);
+      for (const part of carParts) {
+        gl.uniformMatrix4fv(su.model, false, cm);
+        if (tintColor) {
+          // Используем текстуру если есть, но с цветовым оттенком
+          if (part.tex) {
+            gl.uniform1f(su.useTex, 1);
+            gl.bindTexture(gl.TEXTURE_2D, part.tex);
+            // Применяем оттенок через color uniform (умножается в шейдере? 
+            // Нет, в шейдере используется ИЛИ текстура ИЛИ цвет. 
+            // Чтобы тонировать текстуру, нужно модифицировать шейдер.
+            // Пока используем цвет для ghost car без текстур для простоты
+            gl.uniform1f(su.useTex, 0);
+            gl.uniform3fv(su.color, tintColor);
+          } else {
+            gl.uniform1f(su.useTex, 0);
+            gl.uniform3fv(su.color, tintColor);
+          }
+        } else {
+          if (part.tex) {
+            gl.uniform1f(su.useTex, 1);
+            gl.bindTexture(gl.TEXTURE_2D, part.tex);
+          } else {
+            gl.uniform1f(su.useTex, 0);
+            gl.uniform3fv(su.color, part.color);
+          }
+        }
+        bindMesh(part.mesh);
+        gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
+      }
     }
 
     // ─── Render ───────────────────────────────────────────────
@@ -501,34 +535,12 @@
       bindMesh(trackMesh);
       gl.drawElements(gl.TRIANGLES, trackMesh.count, gl.UNSIGNED_SHORT, 0);
 
-      // Local car
-      if (carParts.length > 0) {
-        const cm = carMatrix(carX, carZ, carYaw);
-        for (const part of carParts) {
-          gl.uniformMatrix4fv(su.model, false, cm);
-          if (part.tex) {
-            gl.uniform1f(su.useTex, 1);
-            gl.bindTexture(gl.TEXTURE_2D, part.tex);
-          } else {
-            gl.uniform1f(su.useTex, 0);
-            gl.uniform3fv(su.color, part.color);
-          }
-          bindMesh(part.mesh);
-          gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
-        }
-      }
+      // Local car - оригинальные цвета/текстуры
+      renderCar(carX, carZ, carYaw);
 
-      // Ghost car (tinted cyan-ish)
-      if (renderGhost && ghost.active && carParts.length > 0) {
-        const gm = carMatrix(ghost.x, ghost.z, ghost.yaw);
-        for (const part of carParts) {
-          gl.uniformMatrix4fv(su.model, false, gm);
-          gl.uniform1f(su.useTex, 0);
-          const base = part.color;
-          gl.uniform3fv(su.color, [base[0]*0.4, base[1]*0.7+0.2, base[2]*0.9+0.1]);
-          bindMesh(part.mesh);
-          gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
-        }
+      // Ghost car - синий оттенок
+      if (renderGhost && ghost.active) {
+        renderCar(ghost.x, ghost.z, ghost.yaw, [0.2, 0.5, 1.0]);
       }
     }
 
@@ -559,10 +571,11 @@
     }
 
     // Marker (triangle) on minimap in NDC
-    function renderMarkerNDC(cx, cy, color) {
+    function renderMarkerNDC(cx, cy, color, scale = 1.0) {
       gl.useProgram(markerProg);
       gl.uniform3fv(mu.color, color);
-      const h=0.06, w=0.04;
+      const h = 0.06 * scale;
+      const w = 0.04 * scale;
       const v = new Float32Array([cx, cy+h, cx-w, cy-h*0.4, cx+w, cy-h*0.4]);
       const vb = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, vb);
@@ -804,13 +817,10 @@
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
       renderMinimap(minimapQuad);
-      // Маркер себя (красный) — всегда по центру
-      renderMarkerNDC(mmCenterX, mmCenterY, [1.0, 0.2, 0.4]);
-      // Маркер гоуст-машины (синий) — в мировых координатах → минимапа
-      if (ghost.active) {
-        const [gx, gy] = worldToMinimapNDC(ghost.x, ghost.z);
-        renderMarkerNDC(gx, gy, [0.2, 0.7, 1.0]);
-      }
+      
+      // Маркер своей машины (красный) — в 2 раза больше
+      renderMarkerNDC(mmCenterX, mmCenterY, [1.0, 0.2, 0.4], 0.5);
+      
 
       renderPIP(pipQuad);
 
@@ -821,7 +831,7 @@
     }
 
     gl.enable(gl.DEPTH_TEST);
-    loadCar(); // грузим модель заранее, игра стартует только после лобби
+    loadCar();
   </script>
 </body>
 </html>
