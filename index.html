@@ -140,9 +140,6 @@
 
     #my-id-pill { cursor:pointer; pointer-events:all; }
     #my-id-pill:hover { border-color:#00f5d4; }
-    #my-id-pill title-tip {
-      display:none;
-    }
   </style>
 </head>
 <body>
@@ -439,8 +436,24 @@
     let carX=0, carZ=0, carYaw=0, carSpeed=0;
     let camX=0, camY=3.5, camZ=-7;
     const keys = {};
-    addEventListener('keydown', e => { keys[e.code]=true;  e.preventDefault(); });
-    addEventListener('keyup',   e => { keys[e.code]=false; });
+    
+    // Исправленные обработчики клавиатуры — проверяем фокус на поле ввода
+    addEventListener('keydown', e => {
+      const tag = document.activeElement?.tagName;
+      const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable;
+      if (isInput) return; // Не блокируем ввод текста
+      
+      keys[e.code] = true;
+      e.preventDefault();
+    });
+    
+    addEventListener('keyup', e => {
+      const tag = document.activeElement?.tagName;
+      const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable;
+      if (isInput) return;
+      
+      keys[e.code] = false;
+    });
 
     // Ghost car (remote player)
     const ghost = { x:5, z:5, yaw:0, active:false };
@@ -500,10 +513,8 @@
         const gm = carMatrix(ghost.x, ghost.z, ghost.yaw);
         for (const part of carParts) {
           gl.uniformMatrix4fv(su.model, false, gm);
-          // тонируем: если есть текстура — игнорируем, рисуем синим цветом
           gl.uniform1f(su.useTex, 0);
           const base = part.color;
-          // смешиваем исходный цвет с синим оттенком
           gl.uniform3fv(su.color, [base[0]*0.4, base[1]*0.7+0.2, base[2]*0.9+0.1]);
           bindMesh(part.mesh);
           gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
@@ -579,16 +590,12 @@
     updateOverlayQuads();
 
     // Ghost marker position on minimap (world→minimap NDC)
-    // Minimap: ortho [-25,25] × [-25,25] centered on car
     function worldToMinimapNDC(wx, wz) {
-      // relative to car, in local minimap frame
       const VIEW = 25;
       const dx = wx - carX, dz = wz - carZ;
-      // rotate by -carYaw (minimap up = car forward)
       const cosY = Math.cos(-carYaw), sinY = Math.sin(-carYaw);
       const rx = dx*cosY - dz*sinY;
       const rz = dx*sinY + dz*cosY;
-      // map [-VIEW..VIEW] to NDC of the minimap quad
       const nx = mmNdcX + (rx/VIEW + 1)*0.5 * mmNdcW;
       const ny = mmNdcY + (rz/VIEW + 1)*0.5 * mmNdcH;
       return [nx, ny];
@@ -641,7 +648,6 @@
         hudStatus.textContent = 'ONLINE';
         hudStatus.style.color = '#00f5d4';
         ghost.active = true;
-        // отправляем позицию каждые 50 мс
         if (sendInterval) clearInterval(sendInterval);
         sendInterval = setInterval(() => {
           if (conn && conn.open) {
