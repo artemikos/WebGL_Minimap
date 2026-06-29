@@ -2,243 +2,19 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>RTT Racing</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>RTT Racing · Portal PIP</title>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/gl-matrix@3.4.3/gl-matrix-min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/webgl-obj-loader@2.0.8/dist/webgl-obj-loader.min.js"></script>
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
-    body { 
-      background:#0a0a0a; overflow:hidden; font-family:'Share Tech Mono',monospace; color:#fff;
-      touch-action: none;
-    }
+    body { background:#0a0a0a; overflow:hidden; font-family:'Share Tech Mono',monospace; color:#fff; }
     #c { display:block; width:100vw; height:100vh; }
-
-    /* ── Lobby overlay ── */
-    #lobby {
-      position:fixed; inset:0;
-      background: rgba(6,10,8,0.96);
-      display:flex; align-items:center; justify-content:center;
-      z-index:100;
-    }
-    #lobby.hidden { display:none; }
-
-    .lobby-box {
-      width:min(380px, 90vw);
-      border:1px solid #00f5d4;
-      padding:min(36px, 6vw) min(32px, 5vw);
-      position:relative;
-    }
-    .lobby-box::before {
-      content:'';
-      position:absolute; top:-1px; left:16px; right:16px; height:2px;
-      background:#00f5d4;
-    }
-
-    .lobby-title {
-      font-size:clamp(18px, 5vw, 22px);
-      letter-spacing:0.18em;
-      text-transform:uppercase;
-      color:#00f5d4;
-      margin-bottom:6px;
-    }
-    .lobby-sub {
-      font-size:clamp(10px, 2.5vw, 11px);
-      color:#556;
-      letter-spacing:0.1em;
-      margin-bottom:32px;
-    }
-
-    .lobby-section-label {
-      font-size:clamp(9px, 2vw, 10px);
-      letter-spacing:0.15em;
-      color:#556;
-      text-transform:uppercase;
-      margin-bottom:8px;
-    }
-
-    .btn {
-      display:block; width:100%;
-      padding:clamp(10px, 2vh, 11px) 0;
-      background:transparent;
-      border:1px solid #00f5d4;
-      color:#00f5d4;
-      font-family:'Share Tech Mono',monospace;
-      font-size:clamp(12px, 3vw, 13px);
-      letter-spacing:0.12em;
-      cursor:pointer;
-      text-transform:uppercase;
-      transition: background 0.15s, color 0.15s;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .btn:hover { background:#00f5d4; color:#060a08; }
-    .btn:disabled { opacity:0.35; cursor:default; }
-    .btn:disabled:hover { background:transparent; color:#00f5d4; }
-
-    .divider {
-      display:flex; align-items:center; gap:10px;
-      margin:20px 0;
-      color:#334;
-      font-size:clamp(9px, 2vw, 10px);
-      letter-spacing:0.12em;
-    }
-    .divider::before, .divider::after {
-      content:''; flex:1; height:1px; background:#1e2a28;
-    }
-
-    .input-row {
-      display:flex; gap:8px; margin-bottom:8px;
-    }
-    input[type=text] {
-      flex:1;
-      background:#0d1614;
-      border:1px solid #1e3030;
-      color:#00f5d4;
-      font-family:'Share Tech Mono',monospace;
-      font-size:clamp(12px, 3vw, 13px);
-      padding:10px 12px;
-      outline:none;
-      letter-spacing:0.06em;
-    }
-    input[type=text]::placeholder { color:#334; }
-    input[type=text]:focus { border-color:#00f5d4; }
-    
-    .btn-small {
-      width:auto; 
-      padding:10px 12px; 
-      flex-shrink:0;
-      font-size:clamp(10px, 2.5vw, 11px);
-    }
-
-    #status-msg {
-      margin-top:18px;
-      font-size:clamp(10px, 2.5vw, 11px);
-      letter-spacing:0.08em;
-      min-height:16px;
-      color:#556;
-    }
-    #status-msg.ok  { color:#00f5d4; }
-    #status-msg.err { color:#ff4466; }
-
-    /* ── HUD ── */
-    #hud {
-      position:fixed; top:0; left:0; right:0;
-      pointer-events:none;
-      padding:clamp(12px, 3vw, 18px) clamp(16px, 4vw, 24px);
-      display:flex; align-items:flex-start; justify-content:space-between;
-      z-index:10;
-    }
-    #hud.hidden { display:none; }
-
-    .hud-pill {
-      background:rgba(6,10,8,0.78);
-      border:1px solid #1e3030;
-      padding:7px 14px;
-      font-size:clamp(10px, 2.5vw, 11px);
-      letter-spacing:0.1em;
-      color:#556;
-    }
-    .hud-pill span { color:#00f5d4; }
-
-    #my-id-pill { cursor:pointer; pointer-events:all; }
-    #my-id-pill:hover { border-color:#00f5d4; }
-
-    /* ── Joystick ── */
-    #joystick-container {
-      position:fixed;
-      bottom:40px;
-      right:40px;
-      width:clamp(140px, 35vw, 180px);
-      height:clamp(140px, 35vw, 180px);
-      display:none;
-      z-index:20;
-      pointer-events:all;
-    }
-    #joystick-container.active {
-      display:block;
-    }
-
-    #joystick-base {
-      position:absolute;
-      inset:0;
-      border-radius:50%;
-      background:rgba(0,245,212,0.06);
-      border:2px solid rgba(0,245,212,0.25);
-      box-shadow: 0 0 20px rgba(0,245,212,0.05);
-    }
-
-    #joystick-thumb {
-      position:absolute;
-      width:45%;
-      height:45%;
-      border-radius:50%;
-      background:rgba(0,245,212,0.2);
-      border:2px solid rgba(0,245,212,0.5);
-      top:50%;
-      left:50%;
-      transform:translate(-50%, -50%);
-      transition: background 0.1s;
-      box-shadow: 0 0 15px rgba(0,245,212,0.15);
-    }
-    #joystick-thumb.active {
-      background:rgba(0,245,212,0.4);
-    }
-
-    #joystick-dir-indicator {
-      position:absolute;
-      bottom:-30px;
-      left:50%;
-      transform:translateX(-50%);
-      font-size:10px;
-      letter-spacing:0.1em;
-      color:rgba(0,245,212,0.5);
-      white-space:nowrap;
-    }
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-
-  <!-- Lobby -->
-  <div id="lobby">
-    <div class="lobby-box">
-      <div class="lobby-title">RTT Racing</div>
-      <div class="lobby-sub">MULTIPLAYER · WEBGL · 1V1</div>
-
-      <div class="lobby-section-label">Создать игру</div>
-      <button class="btn" id="btn-host">Стать хостом</button>
-
-      <div class="divider">или</div>
-
-      <div class="lobby-section-label">Подключиться к другу</div>
-      <div class="input-row">
-        <input type="text" id="peer-id-input" placeholder="Вставь ID хоста…" maxlength="36" autocomplete="off" spellcheck="false">
-        <button class="btn btn-small" id="btn-paste" title="Вставить из буфера обмена">📋</button>
-        <button class="btn btn-small" id="btn-join">Go</button>
-      </div>
-
-      <div id="status-msg"></div>
-    </div>
-  </div>
-
-  <!-- HUD -->
-  <div id="hud" class="hidden">
-    <div id="my-id-pill" class="hud-pill" title="Нажми чтобы скопировать">
-      ID: <span id="hud-my-id">…</span>
-    </div>
-    <div class="hud-pill">
-      <span id="hud-peer-status">OFFLINE</span>
-    </div>
-  </div>
-
-  <!-- Joystick -->
-  <div id="joystick-container">
-    <div id="joystick-base"></div>
-    <div id="joystick-thumb"></div>
-    <div id="joystick-dir-indicator"></div>
-  </div>
 
   <script>
     'use strict';
@@ -252,15 +28,6 @@
     const TRACK_SIZE = 30, GROUND_SIZE = 500;
     const MAX_SPEED = 20, ACCELERATION = 20, BRAKE_FORCE = 22, FRICTION = 0.97;
 
-    // Определяем мобильное устройство
-    const isMobile = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent) || 
-                     ('ontouchstart' in window && window.innerWidth < 1024);
-    
-    if (isMobile) {
-      document.getElementById('joystick-container').classList.add('active');
-    }
-
-    // ─── Resize ───────────────────────────────────────────────
     addEventListener('resize', () => {
       canvas.width  = innerWidth  * devicePixelRatio;
       canvas.height = innerHeight * devicePixelRatio;
@@ -321,22 +88,48 @@
     const sceneFS = `#version 100
       precision highp float;
       varying vec3 vPos; varying vec2 vUV;
-      uniform vec3 uEye, uColor, uTint;
+      uniform vec3 uEye, uColor;
       uniform float uFog, uUseTex;
       uniform sampler2D uTex;
       void main() {
-        vec3 col;
-        if (uUseTex > 0.5) {
-          col = texture2D(uTex, vUV).rgb;
-        } else {
-          col = uColor;
-        }
-        if (length(uTint) > 0.01) {
-          col = mix(col, uTint, 0.6);
-        }
+        vec3 col = uUseTex > 0.5 ? texture2D(uTex, vUV).rgb : uColor;
         float d = length(uEye - vPos);
         float fog = exp(-d * d * uFog * 0.3);
         gl_FragColor = vec4(mix(vec3(0.53,0.67,0.82), col, clamp(fog,0.0,1.0)), 1.0);
+      }`;
+
+    const portalVS = `#version 100
+      precision highp float;
+      attribute vec3 aPos;
+      attribute vec2 aUV;
+      uniform mat4 uModel, uView, uProj;
+      varying vec2 vUV;
+      void main() {
+        vUV = aUV;
+        gl_Position = uProj * uView * uModel * vec4(aPos, 1.0);
+      }`;
+
+    const portalFS = `#version 100
+      precision highp float;
+      varying vec2 vUV;
+      uniform sampler2D uTex;
+      uniform float uTime;
+      void main() {
+        vec4 tex = texture2D(uTex, vUV);
+
+        // Рамка: cyan свечение по краям
+        float borderSize = 0.025;
+        float bx = step(0.0, vUV.x) * step(vUV.x, borderSize) + step(1.0 - borderSize, vUV.x) * step(vUV.x, 1.0);
+        float by = step(0.0, vUV.y) * step(vUV.y, borderSize) + step(1.0 - borderSize, vUV.y) * step(vUV.y, 1.0);
+        float border = clamp(bx + by, 0.0, 1.0);
+
+        vec3 borderColor = vec3(0.0, 0.96, 0.83);
+        // Лёгкое мерцание рамки
+        float glow = 0.7;
+
+        vec3 finalColor = mix(tex.rgb, borderColor * glow, border * 0.9);
+
+        gl_FragColor = vec4(finalColor, 0.95);
       }`;
 
     const overlayVS = `#version 100
@@ -368,19 +161,9 @@
         gl_FragColor = vec4(color, tex.a * alpha * uOpacity);
       }`;
 
-    const markerVS = `#version 100
-      precision highp float;
-      attribute vec2 aPos;
-      void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
-
-    const markerFS = `#version 100
-      precision highp float;
-      uniform vec3 uColor;
-      void main() { gl_FragColor = vec4(uColor, 0.9); }`;
-
     const sceneProg   = createProgram(sceneVS, sceneFS);
+    const portalProg  = createProgram(portalVS, portalFS);
     const overlayProg = createProgram(overlayVS, overlayFS);
-    const markerProg  = createProgram(markerVS, markerFS);
 
     const su = {
       model:  gl.getUniformLocation(sceneProg, 'uModel'),
@@ -389,9 +172,15 @@
       eye:    gl.getUniformLocation(sceneProg, 'uEye'),
       fog:    gl.getUniformLocation(sceneProg, 'uFog'),
       color:  gl.getUniformLocation(sceneProg, 'uColor'),
-      tint:   gl.getUniformLocation(sceneProg, 'uTint'),
       tex:    gl.getUniformLocation(sceneProg, 'uTex'),
       useTex: gl.getUniformLocation(sceneProg, 'uUseTex')
+    };
+    const pu = {
+      model: gl.getUniformLocation(portalProg, 'uModel'),
+      view:  gl.getUniformLocation(portalProg, 'uView'),
+      proj:  gl.getUniformLocation(portalProg, 'uProj'),
+      tex:   gl.getUniformLocation(portalProg, 'uTex'),
+      time:  gl.getUniformLocation(portalProg, 'uTime')
     };
     const ou = {
       tex:     gl.getUniformLocation(overlayProg, 'uTex'),
@@ -400,7 +189,6 @@
       borderC: gl.getUniformLocation(overlayProg, 'uBorderC'),
       borderW: gl.getUniformLocation(overlayProg, 'uBorderW')
     };
-    const mu = { color: gl.getUniformLocation(markerProg, 'uColor') };
 
     // ─── Geometry helpers ─────────────────────────────────────
     function createMesh(verts, indices) {
@@ -517,133 +305,8 @@
     let carX=0, carZ=0, carYaw=0, carSpeed=0;
     let camX=0, camY=3.5, camZ=-7;
     const keys = {};
-    
-    // Joystick state
-    let joystickActive = false;
-    let joystickDX = 0; // -1..1 горизонталь
-    let joystickDY = 0; // -1..1 вертикаль (вверх = газ, вниз = тормоз)
-
-    addEventListener('keydown', e => {
-      const activeEl = document.activeElement;
-      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
-        return;
-      }
-      keys[e.code] = true;
-      e.preventDefault();
-    });
-    
-    addEventListener('keyup', e => {
-      const activeEl = document.activeElement;
-      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
-        return;
-      }
-      keys[e.code] = false;
-    });
-
-    // ─── Joystick logic ───────────────────────────────────────
-    const joystickContainer = document.getElementById('joystick-container');
-    const joystickThumb = document.getElementById('joystick-thumb');
-    const joystickDirIndicator = document.getElementById('joystick-dir-indicator');
-    let joystickPointerId = null;
-
-    function updateJoystickThumb(clientX, clientY) {
-      const rect = joystickContainer.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const maxR = rect.width / 2 - 20;
-      
-      let dx = clientX - cx;
-      let dy = clientY - cy;
-      const dist = Math.sqrt(dx*dx + dy*dy);
-      
-      if (dist > maxR) {
-        dx = dx / dist * maxR;
-        dy = dy / dist * maxR;
-      }
-      
-      const normalizedDist = Math.min(dist / maxR, 1);
-      
-      // Перемещаем thumb
-      joystickThumb.style.left = `calc(50% + ${dx}px)`;
-      joystickThumb.style.top = `calc(50% + ${dy}px)`;
-      
-      // Вычисляем направление (8 направлений)
-      if (normalizedDist > 0.15) {
-        const angle = Math.atan2(dy, dx); // -PI..PI
-        
-        // Определяем сектор (8 направлений)
-        let dirName = '';
-        const sector = Math.round(angle / (Math.PI/4));
-        
-        // Газ/тормоз (вертикаль)
-        if (Math.abs(dy) > Math.abs(dx) * 0.7 || normalizedDist < 0.3) {
-          joystickDY = -dy / maxR; // инвертируем: вверх = -dy = газ
-        } else {
-          joystickDY = 0;
-        }
-        
-        // Поворот (горизонталь)
-        if (Math.abs(dx) > Math.abs(dy) * 0.7 || normalizedDist < 0.3) {
-          joystickDX = dx / maxR;
-        } else {
-          joystickDX = 0;
-        }
-        
-        // Название направления
-        const dirs = ['▶','↗','▲','↖','◀','↙','▼','↘','▶'];
-        dirName = dirs[sector + 4];
-        joystickDirIndicator.textContent = dirName;
-      } else {
-        joystickDX = 0;
-        joystickDY = 0;
-        joystickDirIndicator.textContent = '';
-      }
-    }
-
-    function resetJoystick() {
-      joystickThumb.style.left = '50%';
-      joystickThumb.style.top = '50%';
-      joystickThumb.classList.remove('active');
-      joystickDX = 0;
-      joystickDY = 0;
-      joystickActive = false;
-      joystickPointerId = null;
-      joystickDirIndicator.textContent = '';
-    }
-
-    if (isMobile) {
-      joystickContainer.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        joystickActive = true;
-        joystickPointerId = e.pointerId;
-        joystickThumb.classList.add('active');
-        joystickContainer.setPointerCapture(e.pointerId);
-        updateJoystickThumb(e.clientX, e.clientY);
-      });
-
-      joystickContainer.addEventListener('pointermove', (e) => {
-        if (!joystickActive || e.pointerId !== joystickPointerId) return;
-        e.preventDefault();
-        updateJoystickThumb(e.clientX, e.clientY);
-      });
-
-      joystickContainer.addEventListener('pointerup', (e) => {
-        if (e.pointerId !== joystickPointerId) return;
-        e.preventDefault();
-        resetJoystick();
-      });
-
-      joystickContainer.addEventListener('pointercancel', (e) => {
-        resetJoystick();
-      });
-
-      joystickContainer.addEventListener('lostpointercapture', () => {
-        resetJoystick();
-      });
-    }
-
-    // Ghost car (remote player)
-    const ghost = { x:5, z:5, yaw:0, active:false };
+    addEventListener('keydown', e => { keys[e.code]=true;  e.preventDefault(); });
+    addEventListener('keyup',   e => { keys[e.code]=false; });
 
     function carMatrix(x, z, yaw) {
       const m = mat4.create();
@@ -652,61 +315,92 @@
       return m;
     }
 
-    function renderCar(x, z, yaw, tintColor = null) {
-      if (carParts.length === 0) return;
-      const cm = carMatrix(x, z, yaw);
-      for (const part of carParts) {
-        gl.uniformMatrix4fv(su.model, false, cm);
-        
-        if (part.tex) {
-          gl.uniform1f(su.useTex, 1);
-          gl.bindTexture(gl.TEXTURE_2D, part.tex);
-        } else {
-          gl.uniform1f(su.useTex, 0);
-          gl.uniform3fv(su.color, part.color);
-        }
-        
-        if (tintColor) {
-          gl.uniform3fv(su.tint, tintColor);
-        } else {
-          gl.uniform3fv(su.tint, [0, 0, 0]);
-        }
-        
-        bindMesh(part.mesh);
-        gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
-      }
+    // ─── Portal quad (world-space) ────────────────────────────
+    function createPortalQuad(width, height) {
+      const w = width/2, h = height/2;
+      const v = new Float32Array([
+        -w, h, 0, 0, 1,
+         w, h, 0, 1, 1,
+        -w,-h, 0, 0, 0,
+         w,-h, 0, 1, 0
+      ]);
+      const vb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+      gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      return { vb, count:4 };
+    }
+    const portalQuad = createPortalQuad(9.0, 5.5);
+
+    function bindPortalQuad(q) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, q.vb);
+      const stride = 20;
+      const p  = gl.getAttribLocation(portalProg, 'aPos');
+      const uv = gl.getAttribLocation(portalProg, 'aUV');
+      gl.enableVertexAttribArray(p);  gl.vertexAttribPointer(p,  3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(uv); gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, stride, 12);
     }
 
-    function renderScene(view, proj, eye, fog, renderGhost=true) {
+    // ─── Render ───────────────────────────────────────────────
+    function renderScene(view, proj, eye, fog) {
       gl.useProgram(sceneProg);
       gl.uniformMatrix4fv(su.view, false, view);
       gl.uniformMatrix4fv(su.proj, false, proj);
       gl.uniform3fv(su.eye, eye);
       gl.uniform1f(su.fog, fog);
 
+      // Большой цветной ground (внешнее пространство)
       const identity = mat4.create();
       gl.uniform1f(su.useTex, 0);
-      gl.uniform3fv(su.color, [0.555,0.549,0.375]);
-      gl.uniform3fv(su.tint, [0, 0, 0]);
+      gl.uniform3fv(su.color, [0.555, 0.549, 0.375]); // тёмно-синий цвет для внешнего пространства
       gl.uniformMatrix4fv(su.model, false, identity);
       bindMesh(groundMesh);
       gl.drawElements(gl.TRIANGLES, groundMesh.count, gl.UNSIGNED_SHORT, 0);
 
+      // Трек поверх
       gl.uniform1f(su.useTex, 1);
-      gl.uniform3fv(su.tint, [0, 0, 0]);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, trackTex);
       gl.uniform1i(su.tex, 0);
-      const tm = mat4.create(); mat4.fromTranslation(tm, [0,0.05,0]);
+      const tm = mat4.create(); mat4.fromTranslation(tm, [0, 0.06, 0]);
       gl.uniformMatrix4fv(su.model, false, tm);
       bindMesh(trackMesh);
       gl.drawElements(gl.TRIANGLES, trackMesh.count, gl.UNSIGNED_SHORT, 0);
 
-      renderCar(carX, carZ, carYaw);
-
-      if (renderGhost && ghost.active) {
-        renderCar(ghost.x, ghost.z, ghost.yaw, [0.2, 0.5, 1.0]);
+      if (carParts.length > 0) {
+        const cm = carMatrix(carX, carZ, carYaw);
+        for (const part of carParts) {
+          gl.uniformMatrix4fv(su.model, false, cm);
+          if (part.tex) {
+            gl.uniform1f(su.useTex, 1);
+            gl.bindTexture(gl.TEXTURE_2D, part.tex);
+          } else {
+            gl.uniform1f(su.useTex, 0);
+            gl.uniform3fv(su.color, part.color);
+          }
+          bindMesh(part.mesh);
+          gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
+        }
       }
+    }
+
+    function renderPortal(view, proj, time) {
+      gl.useProgram(portalProg);
+      gl.uniformMatrix4fv(pu.view, false, view);
+      gl.uniformMatrix4fv(pu.proj, false, proj);
+      gl.uniform1f(pu.time, time);
+
+      // Позиция портала: слева впереди
+      const pm = mat4.create();
+      mat4.translate(pm, pm, [-12, 3.5, -20]);
+      mat4.rotateY(pm, pm, 0.55);
+      gl.uniformMatrix4fv(pu.model, false, pm);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, pipRT.tex);
+      gl.uniform1i(pu.tex, 0);
+
+      bindPortalQuad(portalQuad);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, portalQuad.count);
     }
 
     function renderMinimap(quad) {
@@ -717,228 +411,40 @@
       gl.uniform1f(ou.circle, 1);
       gl.uniform1f(ou.opacity, 1);
       gl.uniform3fv(ou.borderC, [0.0, 0.96, 0.83]);
-      gl.uniform1f(ou.borderW, 0.004);
+      gl.uniform1f(ou.borderW, 0.005);
       bindQuad(quad);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, quad.count);
     }
 
-    function renderPIP(quad) {
-      gl.useProgram(overlayProg);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, pipRT.tex);
-      gl.uniform1i(ou.tex, 0);
-      gl.uniform1f(ou.circle, 0);
-      gl.uniform1f(ou.opacity, 0.92);
-      gl.uniform3fv(ou.borderC, [0.0, 0.96, 0.83]);
-      gl.uniform1f(ou.borderW, 0.004);
-      bindQuad(quad);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, quad.count);
-    }
-
-    function renderMarkerNDC(cx, cy, color, scale = 1.0) {
-      gl.useProgram(markerProg);
-      gl.uniform3fv(mu.color, color);
-      const h = 0.06 * scale;
-      const w = 0.04 * scale;
-      const v = new Float32Array([cx, cy+h, cx-w, cy-h*0.4, cx+w, cy-h*0.4]);
-      const vb = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-      gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
-      const p = gl.getAttribLocation(markerProg, 'aPos');
-      gl.enableVertexAttribArray(p);
-      gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.disable(gl.BLEND);
-      gl.deleteBuffer(vb);
-    }
-
-    let minimapQuad, pipQuad;
+    let minimapQuad;
     let mmNdcX, mmNdcY, mmNdcW, mmNdcH;
-    let mmCenterX, mmCenterY;
 
     function updateOverlayQuads() {
       const w = canvas.width, h = canvas.height;
       const dpr = devicePixelRatio;
-      
-      if (isMobile) {
-        // На телефоне миникарта и PiP слева
-        const mmSize = Math.min(w, h) * 0.4;
-        const mmX = 30 * dpr;
-        const mmY = h - mmSize - 30 * dpr;
-        mmNdcX = (mmX/w)*2-1; mmNdcY = (mmY/h)*2-1;
-        mmNdcW = (mmSize/w)*2; mmNdcH = (mmSize/h)*2;
-        
-        const pipW = w * 0.35;
-        const pipH = pipW * (PIP_HEIGHT/PIP_WIDTH);
-        const pipX = 30 * dpr;
-        const pipY = 80 * dpr;
-        const pX = (pipX/w)*2-1, pY = (pipY/h)*2-1;
-        pipQuad = createQuad(pX, pY, (pipW/w)*2, (pipH/h)*2);
-      } else {
-        // На десктопе справа внизу как было
-        const mmSize = Math.min(w, h) * 0.5;
-        const mmX = w - mmSize - 30*dpr, mmY = h - mmSize - 30*dpr;
-        mmNdcX = (mmX/w)*2-1; mmNdcY = (mmY/h)*2-1;
-        mmNdcW = (mmSize/w)*2; mmNdcH = (mmSize/h)*2;
-        
-        const pipW = w*0.32, pipH = pipW*(PIP_HEIGHT/PIP_WIDTH);
-        const pipX = w - pipW - 30*dpr, pipY = 30*dpr;
-        const pX = (pipX/w)*2-1, pY = (pipY/h)*2-1;
-        pipQuad = createQuad(pX, pY, (pipW/w)*2, (pipH/h)*2);
-      }
-      
+      const mmSize = Math.min(w, h) * 0.5;
+      const mmX = w - mmSize - 30*dpr, mmY = h - mmSize - 30*dpr;
+      mmNdcX = (mmX/w)*2-1; mmNdcY = (mmY/h)*2-1;
+      mmNdcW = (mmSize/w)*2; mmNdcH = (mmSize/h)*2;
       minimapQuad = createQuad(mmNdcX, mmNdcY, mmNdcW, mmNdcH);
-      mmCenterX = mmNdcX + mmNdcW/2;
-      mmCenterY = mmNdcY + mmNdcH/2;
     }
     updateOverlayQuads();
 
-    function worldToMinimapNDC(wx, wz) {
-      const VIEW = 25;
-      const dx = wx - carX, dz = wz - carZ;
-      const cosY = Math.cos(-carYaw), sinY = Math.sin(-carYaw);
-      const rx = dx*cosY - dz*sinY;
-      const rz = dx*sinY + dz*cosY;
-      const nx = mmNdcX + (rx/VIEW + 1)*0.5 * mmNdcW;
-      const ny = mmNdcY + (rz/VIEW + 1)*0.5 * mmNdcH;
-      return [nx, ny];
-    }
-
-    // ─── Multiplayer (PeerJS) ─────────────────────────────────
-    let peer = null;
-    let conn = null;
-    let sendInterval = null;
-    let gameStarted = false;
-
-    const lobby     = document.getElementById('lobby');
-    const hud       = document.getElementById('hud');
-    const statusMsg = document.getElementById('status-msg');
-    const hudMyId   = document.getElementById('hud-my-id');
-    const hudStatus = document.getElementById('hud-peer-status');
-    const myIdPill  = document.getElementById('my-id-pill');
-    const peerIdInput = document.getElementById('peer-id-input');
-
-    function setStatus(msg, type='') {
-      statusMsg.textContent = msg;
-      statusMsg.className = type;
-    }
-
-    function startGame() {
-      gameStarted = true;
-      lobby.classList.add('hidden');
-      hud.classList.remove('hidden');
-      requestAnimationFrame(gameLoop);
-    }
-
-    function initPeer(id) {
-      peer = id ? new Peer(id) : new Peer();
-      peer.on('open', peerId => {
-        hudMyId.textContent = peerId;
-        console.log('My peer ID:', peerId);
-      });
-      peer.on('connection', c => {
-        setupConn(c);
-        setStatus('Друг подключился!', 'ok');
-      });
-      peer.on('error', err => {
-        console.error('Peer error:', err);
-        setStatus('Ошибка соединения: ' + err.type, 'err');
-      });
-    }
-
-    function setupConn(c) {
-      conn = c;
-      conn.on('open', () => {
-        hudStatus.textContent = 'ONLINE';
-        hudStatus.style.color = '#00f5d4';
-        ghost.active = true;
-        if (sendInterval) clearInterval(sendInterval);
-        sendInterval = setInterval(() => {
-          if (conn && conn.open) {
-            conn.send({ x:carX, z:carZ, yaw:carYaw });
-          }
-        }, 50);
-      });
-      conn.on('data', data => {
-        ghost.x   = data.x;
-        ghost.z   = data.z;
-        ghost.yaw = data.yaw;
-        ghost.active = true;
-      });
-      conn.on('close', () => {
-        hudStatus.textContent = 'OFFLINE';
-        hudStatus.style.color = '';
-        ghost.active = false;
-        if (sendInterval) { clearInterval(sendInterval); sendInterval=null; }
-      });
-      conn.on('error', err => console.error('Conn error:', err));
-    }
-
-    document.getElementById('btn-paste').addEventListener('click', async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          peerIdInput.value = text.trim();
-          setStatus('Вставлено из буфера!', 'ok');
-        }
-      } catch (err) {
-        setStatus('Не удалось вставить (нажми Ctrl+V в поле)', 'err');
-        peerIdInput.focus();
-      }
-    });
-
-    document.getElementById('btn-host').addEventListener('click', () => {
-      setStatus('Создаём комнату…');
-      initPeer();
-      peer.on('open', peerId => {
-        setStatus(`Твой ID: ${peerId}  (скопируй другу)`, 'ok');
-        startGame();
-      });
-    });
-
-    document.getElementById('btn-join').addEventListener('click', () => {
-      const targetId = peerIdInput.value.trim();
-      if (!targetId) { setStatus('Введи ID хоста', 'err'); return; }
-      setStatus('Подключаемся…');
-      initPeer();
-      peer.on('open', () => {
-        const c = peer.connect(targetId, { reliable:false });
-        setupConn(c);
-        c.on('open', () => {
-          setStatus('', '');
-          startGame();
-        });
-        c.on('error', err => setStatus('Не удалось подключиться', 'err'));
-      });
-    });
-
-    myIdPill.addEventListener('click', () => {
-      const id = hudMyId.textContent;
-      if (id && id !== '…') {
-        navigator.clipboard.writeText(id).then(() => {
-          const prev = myIdPill.textContent;
-          myIdPill.innerHTML = 'Скопировано!';
-          setTimeout(() => myIdPill.innerHTML = `ID: <span id="hud-my-id">${id}</span>`, 1200);
-        });
-      }
-    });
-
     // ─── Game loop ────────────────────────────────────────────
     let prevTime = 0;
+    let gameTime = 0;
 
     function gameLoop(ts) {
       const dt = Math.min((ts - prevTime) * 0.001, 0.05);
       prevTime = ts;
+      gameTime += dt;
 
       if (carParts.length === 0) { requestAnimationFrame(gameLoop); return; }
 
-      // Комбинируем клавиатуру и джойстик
-      const gas   = keys['KeyW'] || keys['ArrowUp'] || (joystickDY < -0.15);
-      const brake = keys['KeyS'] || keys['ArrowDown'] || (joystickDY > 0.15);
-      const left  = keys['KeyA'] || keys['ArrowLeft'] || (joystickDX < -0.15);
-      const right = keys['KeyD'] || keys['ArrowRight'] || (joystickDX > 0.15);
+      const gas   = keys['KeyW'] || keys['ArrowUp'];
+      const brake = keys['KeyS'] || keys['ArrowDown'];
+      const left  = keys['KeyA'] || keys['ArrowLeft'];
+      const right = keys['KeyD'] || keys['ArrowRight'];
 
       if (gas)        carSpeed = Math.min(carSpeed + ACCELERATION*dt, MAX_SPEED);
       else if (brake) carSpeed = Math.max(carSpeed - BRAKE_FORCE*dt,  -MAX_SPEED*0.5);
@@ -959,53 +465,50 @@
       // ── Minimap FBO ──
       gl.bindFramebuffer(gl.FRAMEBUFFER, minimapRT.fbo);
       gl.viewport(0, 0, MINIMAP_SIZE, MINIMAP_SIZE);
-      gl.clearColor(0.06,0.10,0.08,1);
+      // Цветной фон для миникарты (внешнее пространство)
+      gl.clearColor(0.555, 0.549, 0.375, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
       const mmView = mat4.create();
-      mat4.lookAt(mmView, [carX,60,carZ], [carX,0,carZ], [Math.sin(carYaw),0,Math.cos(carYaw)]);
+      mat4.lookAt(mmView, [carX, 60, carZ], [carX, 0, carZ], [Math.sin(carYaw), 0, Math.cos(carYaw)]);
       const mmProj = mat4.create();
-      mat4.ortho(mmProj, -25,25,-25,25, 1,120);
-      renderScene(mmView, mmProj, [carX,60,carZ], 0);
+      mat4.ortho(mmProj, -25, 25, -25, 25, 1, 120);
+      renderScene(mmView, mmProj, [carX, 60, carZ], 0);
 
       // ── PiP FBO ──
       gl.bindFramebuffer(gl.FRAMEBUFFER, pipRT.fbo);
       gl.viewport(0, 0, PIP_WIDTH, PIP_HEIGHT);
-      gl.clearColor(0.53,0.67,0.82,1);
+      gl.clearColor(0.53,0.67,0.82, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const pipView = mat4.create();
-      mat4.lookAt(pipView, [-10,5,-35], [-5,-5,0], [0,1,0]);
+      mat4.lookAt(pipView, [-8, 6, -30], [-5, -4, 0], [0, 1, 0]);
       const pipProj = mat4.create();
       mat4.perspective(pipProj, Math.PI/4, PIP_WIDTH/PIP_HEIGHT, 0.1, 150);
-      renderScene(pipView, pipProj, [-10,5,-35], 0.0003);
+      renderScene(pipView, pipProj, [-8, 6, -30], 0.0003);
 
       // ── Main ──
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearColor(0.53,0.67,0.82,1);
+      gl.clearColor(0.53,0.67,0.82, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const mainView = mat4.create();
-      mat4.lookAt(mainView, [camX,camY,camZ],
-        [carX+Math.sin(carYaw)*2.5, 0.5, carZ+Math.cos(carYaw)*2.5], [0,1,0]);
+      mat4.lookAt(mainView, [camX, camY, camZ],
+        [carX + Math.sin(carYaw)*2.5, 0.5, carZ + Math.cos(carYaw)*2.5], [0, 1, 0]);
       const mainProj = mat4.create();
       mat4.perspective(mainProj, Math.PI/3, canvas.width/canvas.height, 0.1, 200);
-      renderScene(mainView, mainProj, [camX,camY,camZ], 0.0002);
+      renderScene(mainView, mainProj, [camX, camY, camZ], 0.0002);
 
-      // ── Overlays ──
+      // ── Portal into scene ──
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      renderPortal(mainView, mainProj, gameTime);
+      gl.disable(gl.BLEND);
+
+      // ── Minimap overlay ──
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
       renderMinimap(minimapQuad);
-      renderMarkerNDC(mmCenterX, mmCenterY, [1.0, 0.2, 0.4], 2.0);
-      
-      if (ghost.active) {
-        const [gx, gy] = worldToMinimapNDC(ghost.x, ghost.z);
-        renderMarkerNDC(gx, gy, [0.2, 0.7, 1.0], 1.0);
-      }
-
-      renderPIP(pipQuad);
-
       gl.disable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST);
 
@@ -1014,6 +517,7 @@
 
     gl.enable(gl.DEPTH_TEST);
     loadCar();
+    requestAnimationFrame(gameLoop);
   </script>
 </body>
 </html>
